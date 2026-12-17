@@ -98,6 +98,9 @@ led_ctx = {
     'api_error':       False,   # True after 3 consecutive API failures
     'display_mode':    'weather',   # 'weather' | 'solid' | 'chase' | 'rainbow'
     'display_color':   (255, 255, 255),
+    'metar_cat':       '',      # last received category: 'VFR'|'MVFR'|'IFR'|'LIFR'|'STALE'|''
+    'metar_wspd':      0,
+    'metar_age':       None,    # observation age in minutes at time of last fetch
 }
 
 # ── AP setup ──────────────────────────────────────────────────────────────────

@@ -119,9 +119,12 @@ def _status() -> dict:
         'schedule':  entries,
         'utc':       utc,
         'clock_ok':  clock_ok,
-        'api_error': bool(_led_ctx.get('api_error', False)) if _led_ctx else False,
-        'scanning':  _scan['scanning'],
-        'mode':      _led_ctx.get('display_mode', 'weather') if _led_ctx else 'weather',
+        'api_error':  bool(_led_ctx.get('api_error', False)) if _led_ctx else False,
+        'scanning':   _scan['scanning'],
+        'mode':       _led_ctx.get('display_mode', 'weather') if _led_ctx else 'weather',
+        'metar_cat':  _led_ctx.get('metar_cat',  '')   if _led_ctx else '',
+        'metar_wspd': _led_ctx.get('metar_wspd', 0)    if _led_ctx else 0,
+        'metar_age':  _led_ctx.get('metar_age',  None) if _led_ctx else None,
     }
 
 

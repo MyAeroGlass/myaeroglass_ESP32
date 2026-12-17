@@ -147,6 +147,16 @@ async def poll_loop(led_ctx: dict):
                 obs_age_min = _parse_obs_age_minutes(obs_time) if obs_time else None
                 print(f'[metar] cat={category} wspd={wspd} age={obs_age_min}min')
                 _apply_result(led_ctx, category, wspd, obs_age_min)
+                # Update METAR summary for web UI
+                cat_str = (category or '').upper()
+                if obs_age_min is not None and obs_age_min > METAR_MAX_AGE_MIN:
+                    led_ctx['metar_cat'] = 'STALE'
+                elif cat_str in CATEGORY_COLOR:
+                    led_ctx['metar_cat'] = cat_str
+                else:
+                    led_ctx['metar_cat'] = ''
+                led_ctx['metar_wspd'] = wspd
+                led_ctx['metar_age']  = obs_age_min
                 # Clear error state on success
                 consecutive_failures = 0
                 if led_ctx.get('api_error', False):

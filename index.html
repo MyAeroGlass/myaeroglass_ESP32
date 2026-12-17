@@ -65,6 +65,7 @@ input[type=range]{width:100%;margin:14px 0 4px}
 
 <div class="card">
   <h2>AIRPORT</h2>
+  <div id="metarSt" style="font-size:15px;font-weight:600;min-height:20px;margin-bottom:8px"></div>
   <label>ICAO code</label>
   <input type="text" id="icao" maxlength="4" autocapitalize="characters" autocorrect="off" placeholder="KMIC" style="text-transform:uppercase">
   <button class="primary" id="icaoBtn">Save airport</button>
@@ -169,6 +170,17 @@ function render(s){
   $('apiwarn').textContent=s.api_error?'Cannot reach the weather API. Check the network and API settings.':'';
   $('clock').textContent=s.clock_ok?('Device clock (UTC): '+s.utc):'Device clock not set yet (needs internet).';
   $('fw').textContent='Firmware '+s.fw;
+  const catC={VFR:'#34c759',MVFR:'#5ac8fa',IFR:'#ff3b30',LIFR:'#af52de'};
+  const mc=$('metarSt');
+  if(s.metar_cat&&s.metar_cat!=='STALE'){
+    const wind=s.metar_wspd?s.metar_wspd+' kt wind':'calm';
+    const age=s.metar_age!=null?s.metar_age+' min ago':'';
+    mc.textContent=s.metar_cat+' · '+wind+(age?' · '+age:'');
+    mc.style.color=catC[s.metar_cat]||'#8e8e93';
+  }else{
+    mc.textContent=s.metar_cat==='STALE'?'Stale observation':(s.icao?'No weather data yet':'');
+    mc.style.color='#8e8e93';
+  }
   if(!dragging&&Date.now()-lastBri>2500){$('bri').value=s.bri;$('briLbl').textContent=lbl(s.bri)}
   if(!loaded){
     loaded=true;
