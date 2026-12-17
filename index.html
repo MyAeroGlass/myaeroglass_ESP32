@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MyAeroGlass</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,system-ui,sans-serif;margin:0;padding:16px;background:#111;color:#eee}
+.wrap{max-width:520px;margin:0 auto}
+h1{text-align:center;font-size:1.25em;color:#7ec8e3;margin:4px 0 16px}
+.card{background:#1e1e1e;border-radius:12px;padding:16px;margin-bottom:14px}
+h2{margin:0 0 12px;font-size:12px;letter-spacing:.6px;color:#8e8e93;font-weight:600}
+label{display:block;font-size:12px;color:#aaa;margin:10px 0 4px;font-weight:600}
+input[type=text],input[type=password],input[type=time],select{width:100%;padding:10px;border:1px solid #333;border-radius:8px;background:#2a2a2a;color:#eee;font-size:16px}
+button{padding:11px 14px;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer}
+.primary{width:100%;background:#7ec8e3;color:#111;margin-top:12px}
+.ghost{background:#2a2a2a;color:#7ec8e3;border:1px solid #7ec8e3}
+button:disabled{opacity:.45}
+.row{display:flex;gap:10px;align-items:center}
+.row>*{flex:1}
+.dot{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:8px;background:#ff9500}
+.dot.ok{background:#34c759}
+.muted{color:#8e8e93;font-size:13px}
+.big{font-size:15px;font-weight:600}
+ul{list-style:none;margin:10px 0 0;padding:0}
+li.net{display:flex;justify-content:space-between;padding:11px 12px;border:1px solid #333;border-radius:8px;margin-bottom:6px;cursor:pointer}
+li.net.sel{border-color:#7ec8e3;background:#1a2e36}
+.msg{margin-top:10px;font-size:13px;min-height:16px}
+.ok-t{color:#5fbd5f}.err-t{color:#e05050}
+input[type=range]{width:100%;direction:rtl;margin:14px 0 4px}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:#8e8e93}
+.sched{display:grid;grid-template-columns:auto 1fr 1fr;gap:10px;align-items:center;margin-top:10px}
+.sched input[type=checkbox]{width:22px;height:22px}
+.show{background:none;color:#7ec8e3;padding:0 4px;flex:0 0 auto}
+</style></head><body>
+<div class="wrap">
+<h1>MyAeroGlass</h1>
+
+<div class="card">
+  <h2>STATUS</h2>
+  <div class="big"><span class="dot" id="dot"></span><span id="wst">Loading...</span></div>
+  <div class="muted" id="wip"></div>
+  <div class="muted" id="apiwarn" style="color:#f0a500"></div>
+  <div class="muted" id="clock"></div>
+</div>
+
+<div class="card">
+  <h2>WIFI</h2>
+  <button class="ghost" id="scanBtn" style="width:100%">Scan for networks</button>
+  <div class="muted" id="scanSt" style="margin-top:8px"></div>
+  <ul id="nets"></ul>
+  <label>Network</label>
+  <input type="text" id="ssid" autocapitalize="none" autocorrect="off" placeholder="Network name">
+  <label>Password (leave empty for an open network)</label>
+  <div class="row"><input type="password" id="pwd" autocapitalize="none" autocorrect="off" placeholder="Password"><button class="show" id="showBtn" type="button" style="flex:0 0 60px">Show</button></div>
+  <button class="primary" id="wifiBtn">Join network</button>
+  <div class="msg" id="wifiMsg"></div>
+</div>
+
+<div class="card">
+  <h2>AIRPORT</h2>
+  <label>ICAO code</label>
+  <input type="text" id="icao" maxlength="4" autocapitalize="characters" autocorrect="off" placeholder="KMIC" style="text-transform:uppercase">
+  <button class="primary" id="icaoBtn">Save airport</button>
+  <div class="msg" id="icaoMsg"></div>
+</div>
+
+<div class="card">
+  <h2>BRIGHTNESS</h2>
+  <div class="big" id="briLbl">10</div>
+  <input type="range" id="bri" min="0" max="10" step="1" value="10">
+  <div class="scale"><span>10</span><span>Off</span></div>
+  <div class="msg" id="briMsg"></div>
+</div>
+
+<div class="card">
+  <h2>BRIGHTNESS SCHEDULE</h2>
+  <div class="muted">Times are in your local time (this device's clock must be synced; it is set from the internet).</div>
+  <div class="sched" id="sched"></div>
+  <button class="primary" id="schedBtn">Save schedule</button>
+  <div class="msg" id="schedMsg"></div>
+</div>
+
+<div class="card">
+  <h2>ADVANCED</h2>
+  <label>API hostname</label>
+  <input type="text" id="api" autocapitalize="none" autocorrect="off">
+  <div class="row" style="margin-top:12px;justify-content:flex-start"><input type="checkbox" id="sec" style="flex:0 0 22px;width:22px;height:22px"><span>Use HTTPS</span></div>
+  <button class="primary" id="apiBtn">Save API settings</button>
+  <div class="msg" id="apiMsg"></div>
+</div>
+
+<div class="card">
+  <h2>FIRMWARE</h2>
+  <div class="muted" id="fw"></div>
+  <div class="muted" style="margin-top:6px">Over-the-air updates: coming soon.</div>
+</div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+let loaded=false, dragging=false, lastBri=0;
+
+async function api(path,body){
+  const o=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+  const r=await fetch(path,o);
+  const j=await r.json();
+  if(!r.ok||j.ok===false)throw new Error(j.error||'Request failed');
+  return j;
+}
+function say(id,text,ok){const m=$(id);m.textContent=text;m.className='msg '+(ok?'ok-t':'err-t');if(ok)setTimeout(()=>{if(m.textContent===text)m.textContent=''},4000)}
+async function run(btn,msgId,okText,fn){
+  btn.disabled=true;
+  try{await fn();say(msgId,okText,true)}catch(e){say(msgId,e.message||'Failed',false)}
+  btn.disabled=false;
+}
+
+// local HH:MM <-> UTC HH:MM (uses today's offset)
+function toUtc(hhmm){const[h,m]=hhmm.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())}
+function toLocal(utc){const[h,m]=utc.split(':').map(Number);const d=new Date();d.setUTCHours(h,m,0,0);return pad(d.getHours())+':'+pad(d.getMinutes())}
+
+// Brightness labels: 10..1, Off
+const lbl=v=>v===0?'Off':String(v);
+function buildSched(){
+  const box=$('sched');box.innerHTML='';
+  for(let i=0;i<2;i++){
+    const cb=document.createElement('input');cb.type='checkbox';cb.id='se'+i;
+    const t=document.createElement('input');t.type='time';t.id='st'+i;t.value=i?'22:00':'07:00';
+    const s=document.createElement('select');s.id='sl'+i;
+    for(let v=10;v>=0;v--){const o=document.createElement('option');o.value=v;o.textContent=lbl(v);s.appendChild(o)}
+    s.value=i?'2':'10';
+    box.appendChild(cb);box.appendChild(t);box.appendChild(s);
+  }
+}
+function fillSched(entries){
+  for(let i=0;i<2;i++){
+    const e=entries[i];
+    $('se'+i).checked=!!e;
+    if(e){$('st'+i).value=toLocal(e.time);$('sl'+i).value=String(e.level)}
+  }
+}
+
+function render(s){
+  $('dot').className='dot'+(s.connected?' ok':'');
+  $('wst').textContent=s.connected?('Connected to '+s.ssid):(s.ssid?('Not connected (saved: '+s.ssid+')'):'No WiFi network set');
+  $('wip').textContent=s.connected?('IP '+s.ip+'  |  http://'+s.host):'';
+  $('apiwarn').textContent=s.api_error?'Cannot reach the weather API. Check the network and API settings.':'';
+  $('clock').textContent=s.clock_ok?('Device clock (UTC): '+s.utc):'Device clock not set yet (needs internet).';
+  $('fw').textContent='Firmware '+s.fw;
+  if(!dragging&&Date.now()-lastBri>2500){$('bri').value=s.bri;$('briLbl').textContent=lbl(s.bri)}
+  if(!loaded){
+    loaded=true;
+    $('ssid').value=s.ssid;$('icao').value=s.icao;$('api').value=s.api;$('sec').checked=s.sec;
+    fillSched(s.schedule);
+  }
+}
+async function poll(){
+  try{render(await api('/api/status'))}catch(e){$('wst').textContent='Connection to device lost. Retrying...';$('dot').className='dot'}
+  setTimeout(poll,5000);
+}
+
+// ---- WiFi scan
+let scanTimer=null;
+$('scanBtn').onclick=async()=>{
+  $('scanBtn').disabled=true;$('scanSt').textContent='Scanning... (the device briefly leaves your WiFi; this page may pause)';$('nets').innerHTML='';
+  try{await api('/api/scan',{})}catch(e){}
+  let tries=0;
+  const tick=async()=>{
+    tries++;
+    try{
+      const r=await api('/api/scan');
+      if(!r.scanning){
+        $('scanBtn').disabled=false;
+        if(r.error){$('scanSt').textContent='Scan failed: '+r.error;return}
+        $('scanSt').textContent=r.networks.length?(r.networks.length+' networks found. Tap one.'):'No networks found.';
+        showNets(r.networks);return;
+      }
+    }catch(e){}
+    if(tries>30){$('scanBtn').disabled=false;$('scanSt').textContent='Scan timed out. Try again.';return}
+    scanTimer=setTimeout(tick,1500);
+  };
+  scanTimer=setTimeout(tick,2000);
+};
+function showNets(list){
+  const ul=$('nets');ul.innerHTML='';
+  list.forEach(n=>{
+    const li=document.createElement('li');li.className='net';
+    const a=document.createElement('span');a.textContent=n.ssid+(n.secure?'  \uD83D\uDD12':'');
+    const b=document.createElement('span');b.className='muted';b.textContent=n.rssi+' dBm';
+    li.appendChild(a);li.appendChild(b);
+    li.onclick=()=>{document.querySelectorAll('li.net').forEach(x=>x.classList.remove('sel'));li.classList.add('sel');$('ssid').value=n.ssid;$('pwd').focus()};
+    ul.appendChild(li);
+  });
+}
+$('showBtn').onclick=()=>{const p=$('pwd');const h=p.type==='password';p.type=h?'text':'password';$('showBtn').textContent=h?'Hide':'Show'};
+$('wifiBtn').onclick=()=>run($('wifiBtn'),'wifiMsg','Saved. The device is switching networks. If you are on your home WiFi, wait a few seconds and reload.',async()=>{
+  const ssid=$('ssid').value.trim();
+  if(!ssid)throw new Error('Enter or select a network');
+  await api('/api/wifi',{ssid:ssid,password:$('pwd').value});
+  $('pwd').value='';
+});
+
+// ---- Airport
+$('icaoBtn').onclick=()=>run($('icaoBtn'),'icaoMsg','Saved.',async()=>{
+  const r=await api('/api/icao',{icao:$('icao').value});$('icao').value=r.icao;
+});
+
+// ---- Brightness
+const bri=$('bri');
+bri.addEventListener('pointerdown',()=>{dragging=true});
+bri.addEventListener('input',()=>{$('briLbl').textContent=lbl(+bri.value)});
+const sendBri=async()=>{
+  dragging=false;lastBri=Date.now();
+  try{await api('/api/brightness',{level:+bri.value});say('briMsg','Saved.',true)}catch(e){say('briMsg',e.message,false)}
+};
+bri.addEventListener('change',sendBri);
+bri.addEventListener('pointerup',()=>{dragging=false});
+
+// ---- Schedule
+$('schedBtn').onclick=()=>run($('schedBtn'),'schedMsg','Saved.',async()=>{
+  const entries=[];
+  for(let i=0;i<2;i++){
+    if($('se'+i).checked){
+      const t=$('st'+i).value;if(!t)throw new Error('Pick a time for each enabled entry');
+      entries.push({time:toUtc(t),level:+$('sl'+i).value});
+    }
+  }
+  const r=await api('/api/schedule',{entries:entries});
+  fillSched(r.schedule);
+});
+
+// ---- Advanced
+$('apiBtn').onclick=()=>run($('apiBtn'),'apiMsg','Saved.',async()=>{
+  const r=await api('/api/api',{api:$('api').value,sec:$('sec').checked});
+  $('api').value=r.api;
+});
+
+buildSched();poll();
+</script>
+</body></html>
