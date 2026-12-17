@@ -121,7 +121,8 @@ def _status() -> dict:
         'clock_ok':  clock_ok,
         'api_error':  bool(_led_ctx.get('api_error', False)) if _led_ctx else False,
         'scanning':   _scan['scanning'],
-        'mode':       _led_ctx.get('display_mode', 'weather') if _led_ctx else 'weather',
+        'mode':         _led_ctx.get('display_mode',  'weather')       if _led_ctx else 'weather',
+        'pattern_type': _led_ctx.get('pattern_type', 'rainbow_chase') if _led_ctx else 'rainbow_chase',
         'metar_cat':  _led_ctx.get('metar_cat',  '')   if _led_ctx else '',
         'metar_wspd': _led_ctx.get('metar_wspd', 0)    if _led_ctx else 0,
         'metar_age':  _led_ctx.get('metar_age',  None) if _led_ctx else None,
@@ -252,16 +253,21 @@ _MODE_COLORS = {
 
 def _post_mode(d: dict) -> dict:
     mode = str(d.get('mode', 'weather')).lower()
-    if mode not in ('weather', 'solid', 'chase', 'rainbow'):
+    if mode not in ('weather', 'solid', 'pattern'):
         raise ValueError('Unknown display mode')
     if _led_ctx is None:
         raise ValueError('LED not ready')
     _led_ctx['display_mode'] = mode
-    if mode in ('solid', 'chase'):
+    if mode == 'solid':
         color = str(d.get('color', 'white')).lower()
         if color not in _MODE_COLORS:
             raise ValueError('Unknown color')
         _led_ctx['display_color'] = _MODE_COLORS[color]
+    elif mode == 'pattern':
+        ptype = str(d.get('pattern', 'rainbow_chase')).lower()
+        if ptype not in ('rainbow_chase', 'rainbow_fade', 'christmas'):
+            raise ValueError('Unknown pattern')
+        _led_ctx['pattern_type'] = ptype
     return {'ok': True, 'mode': mode}
 
 

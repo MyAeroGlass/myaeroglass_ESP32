@@ -112,8 +112,10 @@ class LedHandler:
         mode = np_ctx.get('display_mode', 'weather')
         if np_ctx.get('rloop', False) and mode == 'weather':
             rgb = (200, 0, 0)
-        elif mode in ('solid', 'chase', 'rainbow'):
+        elif mode == 'solid':
             rgb = np_ctx.get('display_color', WHITE)
+        elif mode == 'pattern':
+            rgb = (0, 0, 0)
         elif np_ctx.get('ble_advertising', False) or np_ctx.get('ble_connected', False):
             rgb = BLE_BLUE
         elif np_ctx.get('wled', False):
@@ -289,14 +291,37 @@ class LedHandler:
 
     async def rainbow_task(self, np_ctx: dict):
         base_hue = 0
+        XMAS = [(255, 0, 0), (0, 0, 0), (0, 220, 0), (0, 0, 0)]
+
         while True:
-            mode = np_ctx.get('display_mode', 'weather')
-            if mode == 'rainbow' or (mode == 'weather' and np_ctx.get('rainbow', False)):
+            mode  = np_ctx.get('display_mode', 'weather')
+            ptype = np_ctx.get('pattern_type', 'rainbow_chase')
+
+            if mode == 'pattern':
+                if ptype == 'rainbow_chase':
+                    for i in range(NUM_LEDS):
+                        hue = (base_hue + i * (360 // NUM_LEDS)) % 360
+                        self.np[i] = self._dim(self._hue_to_rgb(hue))
+                    self.np.write()
+                    base_hue = (base_hue + 2) % 360
+                elif ptype == 'rainbow_fade':
+                    hue = (time.ticks_ms() // 15) % 360
+                    c = self._dim(self._hue_to_rgb(hue))
+                    for i in range(NUM_LEDS):
+                        self.np[i] = c
+                    self.np.write()
+                elif ptype == 'christmas':
+                    pos = int(time.ticks_ms() // 250) % 4
+                    for i in range(NUM_LEDS):
+                        self.np[i] = self._dim(XMAS[(i + pos) % 4])
+                    self.np.write()
+            elif mode == 'weather' and np_ctx.get('rainbow', False):
                 for i in range(NUM_LEDS):
                     hue = (base_hue + i * (360 // NUM_LEDS)) % 360
                     self.np[i] = self._dim(self._hue_to_rgb(hue))
                 self.np.write()
                 base_hue = (base_hue + 2) % 360
+
             await asyncio.sleep_ms(10)
 
     @staticmethod
@@ -373,20 +398,14 @@ class LedHandler:
 
         while True:
             async with self._lock:
-                mode = np_ctx.get('display_mode', 'weather')
-                if mode == 'chase':
-                    active     = True
-                    base_color = np_ctx.get('display_color', (0, 255, 0))
-                    wspd       = 15
-                    suppress   = False
-                else:
-                    active     = np_ctx.get('wcloop',     False)
-                    base_color = np_ctx.get('base_color', (0, 0, 200))
-                    wspd       = max(np_ctx.get('wspd',   10), 1)
-                    suppress   = (np_ctx.get('rloop',           False)
-                                  or np_ctx.get('ble_advertising', False)
-                                  or np_ctx.get('ble_connected',   False)
-                                  or np_ctx.get('api_error',       False))
+                active     = np_ctx.get('wcloop',     False)
+                base_color = np_ctx.get('base_color', (0, 0, 200))
+                wspd       = max(np_ctx.get('wspd',   10), 1)
+                suppress   = (np_ctx.get('rloop',           False)
+                              or np_ctx.get('ble_advertising', False)
+                              or np_ctx.get('ble_connected',   False)
+                              or np_ctx.get('api_error',       False)
+                              or np_ctx.get('display_mode',    'weather') != 'weather')
 
             if active and not suppress:
                 dark    = tuple(max(c - 10, 0)   for c in base_color)
