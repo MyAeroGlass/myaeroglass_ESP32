@@ -109,8 +109,11 @@ class LedHandler:
         np_ctx['bri_index'] = new_index
         config.update({'bri_index': new_index})   # persist immediately
 
-        if np_ctx.get('rloop', False):
+        mode = np_ctx.get('display_mode', 'weather')
+        if np_ctx.get('rloop', False) and mode == 'weather':
             rgb = (200, 0, 0)
+        elif mode in ('solid', 'chase', 'rainbow'):
+            rgb = np_ctx.get('display_color', WHITE)
         elif np_ctx.get('ble_advertising', False) or np_ctx.get('ble_connected', False):
             rgb = BLE_BLUE
         elif np_ctx.get('wled', False):
@@ -287,7 +290,8 @@ class LedHandler:
     async def rainbow_task(self, np_ctx: dict):
         base_hue = 0
         while True:
-            if np_ctx.get('rainbow', False):
+            mode = np_ctx.get('display_mode', 'weather')
+            if mode == 'rainbow' or (mode == 'weather' and np_ctx.get('rainbow', False)):
                 for i in range(NUM_LEDS):
                     hue = (base_hue + i * (360 // NUM_LEDS)) % 360
                     self.np[i] = self._dim(self._hue_to_rgb(hue))
@@ -313,7 +317,8 @@ class LedHandler:
     async def red_blink_task(self, np_ctx: dict):
         while True:
             async with self._lock:
-                blinking = np_ctx.get('rloop', False)
+                blinking = (np_ctx.get('rloop', False)
+                            and np_ctx.get('display_mode', 'weather') == 'weather')
             if blinking:
                 self._set_all((200, 0, 0))
                 await asyncio.sleep_ms(400)
@@ -327,7 +332,8 @@ class LedHandler:
     async def white_led_task(self, np_ctx: dict):
         while True:
             async with self._lock:
-                show = (np_ctx.get('wled', False)
+                show = (np_ctx.get('display_mode', 'weather') == 'weather'
+                        and np_ctx.get('wled', False)
                         and not np_ctx.get('rloop',           False)
                         and not np_ctx.get('api_error',       False)
                         and not np_ctx.get('rainbow',         False)
@@ -343,15 +349,20 @@ class LedHandler:
     async def solid_color_task(self, np_ctx: dict):
         while True:
             async with self._lock:
-                idle = (not np_ctx.get('rloop',           False)
-                        and not np_ctx.get('api_error',       False)
-                        and not np_ctx.get('wcloop',          False)
-                        and not np_ctx.get('rainbow',         False)
-                        and not np_ctx.get('wled',            False)
-                        and not np_ctx.get('ble_advertising', False)
-                        and not np_ctx.get('ble_connected',   False))
-            if idle:
-                self._set_all(np_ctx.get('base_color', (0, 0, 0)))
+                mode = np_ctx.get('display_mode', 'weather')
+                if mode == 'solid':
+                    self._set_all(np_ctx.get('display_color', (255, 255, 255)))
+                else:
+                    idle = (mode == 'weather'
+                            and not np_ctx.get('rloop',           False)
+                            and not np_ctx.get('api_error',       False)
+                            and not np_ctx.get('wcloop',          False)
+                            and not np_ctx.get('rainbow',         False)
+                            and not np_ctx.get('wled',            False)
+                            and not np_ctx.get('ble_advertising', False)
+                            and not np_ctx.get('ble_connected',   False))
+                    if idle:
+                        self._set_all(np_ctx.get('base_color', (0, 0, 0)))
             await asyncio.sleep_ms(200)
 
     # ── Wind-chase animation ──────────────────────────────────────────────────
@@ -362,15 +373,22 @@ class LedHandler:
 
         while True:
             async with self._lock:
-                active     = np_ctx.get('wcloop',     False)
-                base_color = np_ctx.get('base_color', (0, 0, 200))
-                wspd       = max(np_ctx.get('wspd',   10), 1)
-                rloop      = np_ctx.get('rloop',      False)
-                ble_active = (np_ctx.get('ble_advertising', False)
-                              or np_ctx.get('ble_connected',   False))
-                api_error  = np_ctx.get('api_error', False)
+                mode = np_ctx.get('display_mode', 'weather')
+                if mode == 'chase':
+                    active     = True
+                    base_color = np_ctx.get('display_color', (0, 255, 0))
+                    wspd       = 15
+                    suppress   = False
+                else:
+                    active     = np_ctx.get('wcloop',     False)
+                    base_color = np_ctx.get('base_color', (0, 0, 200))
+                    wspd       = max(np_ctx.get('wspd',   10), 1)
+                    suppress   = (np_ctx.get('rloop',           False)
+                                  or np_ctx.get('ble_advertising', False)
+                                  or np_ctx.get('ble_connected',   False)
+                                  or np_ctx.get('api_error',       False))
 
-            if active and not rloop and not ble_active and not api_error:
+            if active and not suppress:
                 dark    = tuple(max(c - 10, 0)   for c in base_color)
                 bright  = tuple(min(c + 100, 255) for c in base_color)
                 divisor = 8000.0 * (4.0 / wspd)
@@ -398,7 +416,8 @@ class LedHandler:
         while True:
             async with self._lock:
                 blinking = (np_ctx.get('api_error', False)
-                            and not np_ctx.get('rloop', False))
+                            and not np_ctx.get('rloop', False)
+                            and np_ctx.get('display_mode', 'weather') == 'weather')
             if blinking:
                 self._set_all(WHITE)
                 await asyncio.sleep_ms(400)

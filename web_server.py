@@ -16,6 +16,7 @@ with small JSON calls:
   POST /api/api          -> {"api": "host", "sec": bool}
   POST /api/brightness   -> {"level": 0-10}
   POST /api/schedule     -> {"entries": [{"time": "HH:MM" (UTC), "level": 0-10}]}  (max 6, [] clears)
+  POST /api/mode         -> {"mode": "weather"|"solid"|"chase"|"rainbow", "color": "white"|"red"|"green"|"blue"|"orange"|"purple"|"cyan"}
 
 No authentication beyond the AP password (decision by Tim).
 Schedule times are UTC on the device. The browser converts to and from local time.
@@ -120,6 +121,7 @@ def _status() -> dict:
         'clock_ok':  clock_ok,
         'api_error': bool(_led_ctx.get('api_error', False)) if _led_ctx else False,
         'scanning':  _scan['scanning'],
+        'mode':      _led_ctx.get('display_mode', 'weather') if _led_ctx else 'weather',
     }
 
 
@@ -234,6 +236,32 @@ async def _post_brightness(d: dict) -> dict:
     return {'ok': True, 'bri': level}
 
 
+_MODE_COLORS = {
+    'white':  (255, 255, 255),
+    'red':    (255, 0,   0),
+    'green':  (0,   255, 0),
+    'blue':   (0,   0,   255),
+    'orange': (255, 128, 0),
+    'purple': (155, 0,   100),
+    'cyan':   (0,   200, 200),
+}
+
+
+def _post_mode(d: dict) -> dict:
+    mode = str(d.get('mode', 'weather')).lower()
+    if mode not in ('weather', 'solid', 'chase', 'rainbow'):
+        raise ValueError('Unknown display mode')
+    if _led_ctx is None:
+        raise ValueError('LED not ready')
+    _led_ctx['display_mode'] = mode
+    if mode in ('solid', 'chase'):
+        color = str(d.get('color', 'white')).lower()
+        if color not in _MODE_COLORS:
+            raise ValueError('Unknown color')
+        _led_ctx['display_color'] = _MODE_COLORS[color]
+    return {'ok': True, 'mode': mode}
+
+
 def _post_schedule(d: dict) -> dict:
     entries = d.get('entries', [])
     if not isinstance(entries, list) or len(entries) > 6:
@@ -317,6 +345,8 @@ async def _serve(reader, writer):
                 res = await _post_brightness(d)
             elif path == '/api/schedule':
                 res = _post_schedule(d)
+            elif path == '/api/mode':
+                res = _post_mode(d)
             else:
                 await _send_error(writer, 404, 'Not found')
                 return

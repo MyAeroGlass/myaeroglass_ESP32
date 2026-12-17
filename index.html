@@ -32,6 +32,11 @@ input[type=range]{width:100%;margin:14px 0 4px}
 .sched-hdr{display:grid;grid-template-columns:1fr 1fr 36px;gap:8px;margin-top:10px;font-size:12px;color:#8e8e93;font-weight:600}
 .sched-row{display:grid;grid-template-columns:1fr 1fr 36px;gap:8px;margin-top:8px;align-items:center}
 .rmbtn{background:none;color:#e05050;padding:0;width:36px;font-size:20px;cursor:pointer;border:none;line-height:1}
+.modebtn{background:#2a2a2a;color:#eee;border:1px solid #444;flex:1;min-width:0;font-size:14px}
+.modebtn.sel{border-color:#7ec8e3;color:#7ec8e3}
+.colorbtn{width:36px;height:36px;border-radius:50%;border:3px solid transparent;cursor:pointer;margin:3px 4px 3px 0;padding:0;flex:0 0 auto}
+.colorbtn.sel{border-color:#fff}
+.colors{display:flex;flex-wrap:wrap;margin-top:8px}
 .show{background:none;color:#7ec8e3;padding:0 4px;flex:0 0 auto}
 </style></head><body>
 <div class="wrap">
@@ -72,6 +77,22 @@ input[type=range]{width:100%;margin:14px 0 4px}
   <input type="range" id="bri" min="0" max="10" step="1" value="10">
   <div class="scale"><span>Off</span><span>10</span></div>
   <div class="msg" id="briMsg"></div>
+</div>
+
+<div class="card">
+  <h2>DISPLAY MODE</h2>
+  <div class="row" style="gap:6px;margin-bottom:4px">
+    <button class="modebtn sel" data-mode="weather" type="button">Weather</button>
+    <button class="modebtn" data-mode="solid" type="button">Solid</button>
+    <button class="modebtn" data-mode="chase" type="button">Chase</button>
+    <button class="modebtn" data-mode="rainbow" type="button">Rainbow</button>
+  </div>
+  <div id="colorPick" style="display:none">
+    <label>Color</label>
+    <div class="colors" id="modeColors"></div>
+  </div>
+  <button class="primary" id="modeBtn">Set display</button>
+  <div class="msg" id="modeMsg"></div>
 </div>
 
 <div class="card">
@@ -153,6 +174,9 @@ function render(s){
     loaded=true;
     $('ssid').value=s.ssid;$('icao').value=s.icao;$('api').value=s.api;$('sec').checked=s.sec;
     fillSched(s.schedule);
+    const m=s.mode||'weather';selMode=m;
+    document.querySelectorAll('.modebtn').forEach(b=>b.classList.toggle('sel',b.dataset.mode===m));
+    $('colorPick').style.display=(m==='solid'||m==='chase')?'block':'none';
   }
 }
 async function poll(){
@@ -200,6 +224,13 @@ $('wifiBtn').onclick=()=>run($('wifiBtn'),'wifiMsg','Saved. If you were on the M
   await api('/api/wifi',{ssid:ssid,password:$('pwd').value});
   $('pwd').value='';
 });
+
+// ---- Display mode
+const MODE_COLORS=[['white','#fff'],['red','#f00'],['green','#0f0'],['blue','#00f'],['orange','#f80'],['purple','#9b0064'],['cyan','#0cc']];
+let selMode='weather',selColor='white';
+(()=>{const box=$('modeColors');MODE_COLORS.forEach(([name,hex])=>{const b=document.createElement('button');b.className='colorbtn'+(name==='white'?' sel':'');b.dataset.color=name;b.style.background=hex;b.type='button';b.onclick=()=>{document.querySelectorAll('.colorbtn').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');selColor=name};box.appendChild(b)})})();
+document.querySelectorAll('.modebtn').forEach(b=>{b.onclick=()=>{document.querySelectorAll('.modebtn').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');selMode=b.dataset.mode;$('colorPick').style.display=(selMode==='solid'||selMode==='chase')?'block':'none'}});
+$('modeBtn').onclick=()=>run($('modeBtn'),'modeMsg','Display updated.',async()=>{const body={mode:selMode};if(selMode==='solid'||selMode==='chase')body.color=selColor;await api('/api/mode',body)});
 
 // ---- Airport
 $('icaoBtn').onclick=()=>run($('icaoBtn'),'icaoMsg','Saved.',async()=>{

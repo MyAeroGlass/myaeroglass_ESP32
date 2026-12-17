@@ -96,6 +96,8 @@ led_ctx = {
     'ble_connected':   False,
     'bri_index':       led_handler.DEFAULT_BRI,   # overwritten from config in main()
     'api_error':       False,   # True after 3 consecutive API failures
+    'display_mode':    'weather',   # 'weather' | 'solid' | 'chase' | 'rainbow'
+    'display_color':   (255, 255, 255),
 }
 
 # ── AP setup ──────────────────────────────────────────────────────────────────
