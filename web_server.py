@@ -15,7 +15,7 @@ with small JSON calls:
   POST /api/icao         -> {"icao": "KMIC"}
   POST /api/api          -> {"api": "host", "sec": bool}
   POST /api/brightness   -> {"level": 0-10}
-  POST /api/schedule     -> {"entries": [{"time": "HH:MM" (UTC), "level": 0-10}]}  (max 2, [] clears)
+  POST /api/schedule     -> {"entries": [{"time": "HH:MM" (UTC), "level": 0-10}]}  (max 6, [] clears)
 
 No authentication beyond the AP password (decision by Tim).
 Schedule times are UTC on the device. The browser converts to and from local time.
@@ -236,7 +236,7 @@ async def _post_brightness(d: dict) -> dict:
 
 def _post_schedule(d: dict) -> dict:
     entries = d.get('entries', [])
-    if not isinstance(entries, list) or len(entries) > 2:
+    if not isinstance(entries, list) or len(entries) > 6:
         raise ValueError('At most 2 schedule entries are allowed')
     valid = []
     for e in entries:

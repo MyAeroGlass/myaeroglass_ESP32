@@ -29,8 +29,9 @@ li.net.sel{border-color:#7ec8e3;background:#1a2e36}
 .ok-t{color:#5fbd5f}.err-t{color:#e05050}
 input[type=range]{width:100%;margin:14px 0 4px}
 .scale{display:flex;justify-content:space-between;font-size:12px;color:#8e8e93}
-.sched{display:grid;grid-template-columns:auto 1fr 1fr;gap:10px;align-items:center;margin-top:10px}
-.sched input[type=checkbox]{width:22px;height:22px}
+.sched-hdr{display:grid;grid-template-columns:1fr 1fr 36px;gap:8px;margin-top:10px;font-size:12px;color:#8e8e93;font-weight:600}
+.sched-row{display:grid;grid-template-columns:1fr 1fr 36px;gap:8px;margin-top:8px;align-items:center}
+.rmbtn{background:none;color:#e05050;padding:0;width:36px;font-size:20px;cursor:pointer;border:none;line-height:1}
 .show{background:none;color:#7ec8e3;padding:0 4px;flex:0 0 auto}
 </style></head><body>
 <div class="wrap">
@@ -75,8 +76,9 @@ input[type=range]{width:100%;margin:14px 0 4px}
 
 <div class="card">
   <h2>BRIGHTNESS SCHEDULE</h2>
-  <div class="muted">Times are in your local time (this device's clock must be synced; it is set from the internet).</div>
-  <div class="sched" id="sched"></div>
+  <div class="muted">Set brightness at specific times. Times shown in your local time (device must be online to sync its clock).</div>
+  <div id="sched"></div>
+  <button class="ghost" id="addSchedBtn" style="width:100%;margin-top:10px">+ Add entry</button>
   <button class="primary" id="schedBtn">Save schedule</button>
   <div class="msg" id="schedMsg"></div>
 </div>
@@ -122,24 +124,22 @@ function toLocal(utc){const[h,m]=utc.split(':').map(Number);const d=new Date();d
 
 // Brightness labels: 10..1, Off
 const lbl=v=>v===0?'Off':String(v);
-function buildSched(){
+const MAX_SCHED=6;let schedEntries=[];
+function mkSel(val){const s=document.createElement('select');for(let v=10;v>=0;v--){const o=document.createElement('option');o.value=v;o.textContent=lbl(v);s.appendChild(o)}s.value=String(val);return s}
+function renderSched(){
   const box=$('sched');box.innerHTML='';
-  for(let i=0;i<2;i++){
-    const cb=document.createElement('input');cb.type='checkbox';cb.id='se'+i;
-    const t=document.createElement('input');t.type='time';t.id='st'+i;t.value=i?'22:00':'07:00';
-    const s=document.createElement('select');s.id='sl'+i;
-    for(let v=10;v>=0;v--){const o=document.createElement('option');o.value=v;o.textContent=lbl(v);s.appendChild(o)}
-    s.value=i?'2':'10';
-    box.appendChild(cb);box.appendChild(t);box.appendChild(s);
+  if(!schedEntries.length){const d=document.createElement('div');d.className='muted';d.style.marginTop='10px';d.textContent='No entries. Use the button below to add one.';box.appendChild(d);}
+  else{const h=document.createElement('div');h.className='sched-hdr';['Time','Brightness',''].forEach(t=>{const sp=document.createElement('span');sp.textContent=t;h.appendChild(sp)});box.appendChild(h);
+    schedEntries.forEach((e,i)=>{const row=document.createElement('div');row.className='sched-row';
+      const t=document.createElement('input');t.type='time';t.value=e.time;t.oninput=()=>{schedEntries[i].time=t.value};
+      const s=mkSel(e.level);s.onchange=()=>{schedEntries[i].level=+s.value};
+      const rm=document.createElement('button');rm.textContent='×';rm.className='rmbtn';rm.type='button';rm.onclick=()=>{schedEntries.splice(i,1);renderSched()};
+      row.appendChild(t);row.appendChild(s);row.appendChild(rm);box.appendChild(row);
+    });
   }
+  $('addSchedBtn').disabled=schedEntries.length>=MAX_SCHED;
 }
-function fillSched(entries){
-  for(let i=0;i<2;i++){
-    const e=entries[i];
-    $('se'+i).checked=!!e;
-    if(e){$('st'+i).value=toLocal(e.time);$('sl'+i).value=String(e.level)}
-  }
-}
+function fillSched(entries){schedEntries=entries.map(e=>({time:toLocal(e.time),level:e.level}));renderSched()}
 
 function render(s){
   $('dot').className='dot'+(s.connected?' ok':'');
@@ -218,15 +218,10 @@ bri.addEventListener('change',sendBri);
 bri.addEventListener('pointerup',()=>{dragging=false});
 
 // ---- Schedule
+$('addSchedBtn').onclick=()=>{if(schedEntries.length<MAX_SCHED){schedEntries.push({time:'08:00',level:7});renderSched()}};
 $('schedBtn').onclick=()=>run($('schedBtn'),'schedMsg','Saved.',async()=>{
-  const entries=[];
-  for(let i=0;i<2;i++){
-    if($('se'+i).checked){
-      const t=$('st'+i).value;if(!t)throw new Error('Pick a time for each enabled entry');
-      entries.push({time:toUtc(t),level:+$('sl'+i).value});
-    }
-  }
-  const r=await api('/api/schedule',{entries:entries});
+  for(const e of schedEntries){if(!e.time)throw new Error('Set a time for each entry')}
+  const r=await api('/api/schedule',{entries:schedEntries.map(e=>({time:toUtc(e.time),level:e.level}))});
   fillSched(r.schedule);
 });
 
@@ -236,6 +231,6 @@ $('apiBtn').onclick=()=>run($('apiBtn'),'apiMsg','Saved.',async()=>{
   $('api').value=r.api;
 });
 
-buildSched();poll();
+renderSched();poll();
 </script>
 </body></html>
