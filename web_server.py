@@ -202,7 +202,7 @@ def _post_wifi(d: dict) -> dict:
 
 def _post_icao(d: dict) -> dict:
     icao = str(d.get('icao', '')).strip().upper()
-    if not (3 <= len(icao) <= 4) or not icao.isalnum():
+    if not (3 <= len(icao) <= 4) or not all('A' <= c <= 'Z' or '0' <= c <= '9' for c in icao):
         raise ValueError('Airport code must be 3 or 4 letters or digits')
     config.update({'icao': icao})
     return {'ok': True, 'icao': icao}

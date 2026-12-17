@@ -147,17 +147,23 @@ async def _long_press_watcher(led_ctx: dict):
 # ── Main coroutine ────────────────────────────────────────────────────────────
 
 async def main():
-    # 1. Load config — must happen before anything reads config.data
+    # 1. Start hardware watchdog immediately — machine.WDT() persists across
+    #    soft reboots, so creating it here resets the timer before WiFi connect
+    #    can exceed the previous session's remaining window.
+    wdt = WDT(timeout=60000)
+    print('[main] Watchdog started (60s timeout)')
+
+    # 2. Load config — must happen before anything reads config.data
     config.load()
 
-    # 2. Sync bri_index from config into led_ctx so the persisted brightness
+    # 3. Sync bri_index from config into led_ctx so the persisted brightness
     #    is used from the very first LED draw, before LedHandler.__init__ runs.
     led_ctx['bri_index'] = config.data.get('bri_index', led_handler.DEFAULT_BRI)
 
-    # 3. Start AP
+    # 4. Start AP
     _start_ap()
 
-    # 4. Attempt STA WiFi connection
+    # 5. Attempt STA WiFi connection
     print('[main] Attempting STA WiFi connection...')
     connected = await wifi_handler.connect()
     if connected:
@@ -168,10 +174,7 @@ async def main():
         print('[main] STA connect failed — red blink until reconnect')
 
     led_ctx['rainbow'] = False
-
-    # 5. Start hardware watchdog
-    wdt = WDT(timeout=60000)
-    print('[main] Watchdog started (60s timeout)')
+    wdt.feed()
 
     # 6. Create LED handler — reads bri_index from config internally too,
     #    keeping self.bri_index in sync with led_ctx['bri_index']
