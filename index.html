@@ -194,7 +194,7 @@ function showNets(list){
   });
 }
 $('showBtn').onclick=()=>{const p=$('pwd');const h=p.type==='password';p.type=h?'text':'password';$('showBtn').textContent=h?'Hide':'Show'};
-$('wifiBtn').onclick=()=>run($('wifiBtn'),'wifiMsg','Saved. The device is switching networks. If you are on your home WiFi, wait a few seconds and reload.',async()=>{
+$('wifiBtn').onclick=()=>run($('wifiBtn'),'wifiMsg','Saved. If you were on the MyAeroGlass hotspot: join your home WiFi, then go to http://myaeroglass.local to continue. If you were already on home WiFi: wait a few seconds and reload.',async()=>{
   const ssid=$('ssid').value.trim();
   if(!ssid)throw new Error('Enter or select a network');
   await api('/api/wifi',{ssid:ssid,password:$('pwd').value});
