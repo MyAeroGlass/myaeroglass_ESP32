@@ -14,7 +14,7 @@ DEFAULTS = {
     'ssid':                '',       # WiFi network name
     'password':            '',       # WiFi password
     'icao':                '',       # Home airport ICAO code e.g. KMIC
-    'api':                 '',       # API hostname e.g. capi.myaeroglass.com
+    'api':                 'capi.myaeroglass.com',  # API hostname
     'sec':                 True,     # True = HTTPS (443), False = HTTP (80)
     'fupdate':             False,    # Firmware update pending flag (OTA)
     'bri_index':           10,       # Brightness index (0-10), 10 = full brightness
