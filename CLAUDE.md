@@ -129,7 +129,7 @@ Service UUID `6E400001-B5A3-F393-E0A9-E50E24DCCA9E`. Characteristics `6E400001-B
 - WiFi scan is a background task: POST starts it, the page polls GET. It sets `wifi_handler.paused`, disconnects STA, scans, then clears `paused` so the reconnect loop reconnects. A client on the home network loses the page for a few seconds during a scan; the page tolerates failed polls.
 - Saving WiFi credentials: config saved, response sent, then STA is disconnected 1.5 s later so the reconnect loop uses the new credentials. Never call `wlan.connect()` from the web server.
 - The browser converts schedule times local <-> UTC (today's offset, so a stored UTC time shifts one hour in local terms across a DST change; known limitation).
-- The brightness slider uses `direction: rtl` so 10 is on the left and Off on the right (Tim's earlier requirement). Flip in index.html if he wants the opposite.
+- The brightness slider uses standard direction (Off/0 on the left, 10/bright on the right). `direction: rtl` was removed Dec 17, 2026.
 - MicroPython RAM is tight: keep the HTML compact, call `gc.collect()` after each request, and do not pull external CDN assets (device AP has no internet).
 - Scheduler logic and brightness behavior live in firmware and are unchanged; the web routes only write config and call `update_brightness`.
 - index.html builds all dynamic text with textContent (never innerHTML with device data). Keep it that way: SSIDs can contain quotes and angle brackets.
