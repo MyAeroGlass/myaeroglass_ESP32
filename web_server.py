@@ -30,6 +30,7 @@ import network
 import machine
 import config
 import wifi_handler
+import ota_handler
 
 __version__ = '1.0.0'
 
@@ -40,6 +41,7 @@ PAGE_FILE = 'index.html'
 _led_ctx = None
 _leds    = None
 _fw      = '?'
+_wdt     = None
 
 _scan = {'scanning': False, 'networks': [], 'error': None}
 
@@ -126,6 +128,11 @@ def _status() -> dict:
         'metar_cat':  _led_ctx.get('metar_cat',  '')   if _led_ctx else '',
         'metar_wspd': _led_ctx.get('metar_wspd', 0)    if _led_ctx else 0,
         'metar_age':  _led_ctx.get('metar_age',  None) if _led_ctx else None,
+        'update_available': bool(_led_ctx.get('update_available', False)) if _led_ctx else False,
+        'update_version':   _led_ctx.get('update_version', '')            if _led_ctx else '',
+        'ota_state':        _led_ctx.get('ota_state',  'idle')            if _led_ctx else 'idle',
+        'ota_progress':     int(_led_ctx.get('ota_progress', 0))          if _led_ctx else 0,
+        'ota_error':        _led_ctx.get('ota_error',  None)              if _led_ctx else None,
     }
 
 
@@ -274,7 +281,7 @@ def _post_mode(d: dict) -> dict:
 def _post_schedule(d: dict) -> dict:
     entries = d.get('entries', [])
     if not isinstance(entries, list) or len(entries) > 6:
-        raise ValueError('At most 2 schedule entries are allowed')
+        raise ValueError('At most 6 schedule entries are allowed')
     valid = []
     for e in entries:
         try:
@@ -356,6 +363,20 @@ async def _serve(reader, writer):
                 res = _post_schedule(d)
             elif path == '/api/mode':
                 res = _post_mode(d)
+            elif path == '/api/ota/check':
+                if _led_ctx and _led_ctx.get('ota_state', 'idle') == 'idle':
+                    asyncio.create_task(ota_handler.check_for_update(_led_ctx))
+                res = {'ok': True}
+            elif path == '/api/ota/apply':
+                if _led_ctx is None:
+                    raise ValueError('LED context not ready')
+                state = _led_ctx.get('ota_state', 'idle')
+                if state not in ('idle', 'error'):
+                    raise ValueError('Update already in progress')
+                if not _led_ctx.get('update_available'):
+                    raise ValueError('No update available — run a check first')
+                asyncio.create_task(ota_handler.apply_update(_led_ctx))
+                res = {'ok': True}
             else:
                 await _send_error(writer, 404, 'Not found')
                 return
@@ -387,10 +408,10 @@ async def _handle_client(reader, writer):
 
 # ── Server start ──────────────────────────────────────────────────────────────
 
-async def start(led_ctx=None, leds=None, fw='?'):
+async def start(led_ctx=None, leds=None, fw='?', wdt=None):
     """Start the web server on port 80, bound to all interfaces (AP and STA)."""
-    global _led_ctx, _leds, _fw
-    _led_ctx, _leds, _fw = led_ctx, leds, fw
+    global _led_ctx, _leds, _fw, _wdt
+    _led_ctx, _leds, _fw, _wdt = led_ctx, leds, fw, wdt
     srv = await asyncio.start_server(_handle_client, '0.0.0.0', PORT)
     print('[web] Server running on port %d (AP: 192.168.4.1, home: http://%s.local)'
           % (PORT, wifi_handler.HOSTNAME))

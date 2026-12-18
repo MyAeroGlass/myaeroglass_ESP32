@@ -173,6 +173,10 @@ async def connect() -> bool:
 
     if _wlan.isconnected():
         connected = True
+        try:
+            _wlan.config(pm=0)   # disable modem sleep; device is USB-powered
+        except Exception:
+            pass
         print('[wifi] Already connected:', _wlan.ifconfig()[0])
         await _sync_time()
         return True
@@ -190,6 +194,10 @@ async def connect() -> bool:
     while time.ticks_diff(deadline, time.ticks_ms()) > 0:
         if _wlan.isconnected():
             connected = True
+            try:
+                _wlan.config(pm=0)   # disable modem sleep; device is USB-powered
+            except Exception:
+                pass
             ip = _wlan.ifconfig()[0]
             print(f'[wifi] Connected! IP: {ip}')
             await _sync_time()

@@ -124,7 +124,13 @@ input[type=range]{width:100%;margin:14px 0 4px}
 <div class="card">
   <h2>FIRMWARE</h2>
   <div class="muted" id="fw"></div>
-  <div class="muted" style="margin-top:6px">Over-the-air updates: coming soon.</div>
+  <div id="otaNotice" style="display:none;margin-top:8px;font-weight:600;color:#f0a500"></div>
+  <div id="otaSt" style="display:none;margin-top:6px" class="muted"></div>
+  <div style="display:flex;gap:8px;margin-top:10px">
+    <button class="ghost" id="otaCheckBtn" style="flex:1">Check for update</button>
+    <button class="primary" id="otaApplyBtn" style="display:none;flex:1">Update now</button>
+  </div>
+  <div class="msg" id="otaMsg"></div>
 </div>
 </div>
 
@@ -177,6 +183,37 @@ function render(s){
   $('apiwarn').textContent=s.api_error?'Cannot reach the weather API. Check the network and API settings.':'';
   $('clock').textContent=s.clock_ok?('Device clock (UTC): '+s.utc):'Device clock not set yet (needs internet).';
   $('fw').textContent='Firmware '+s.fw;
+  const otaState=s.ota_state||'idle';
+  const notice=$('otaNotice'),otaSt=$('otaSt'),applyBtn=$('otaApplyBtn'),checkBtn=$('otaCheckBtn');
+  if(otaState==='rebooting'){
+    notice.style.display='none';otaSt.style.display='block';otaSt.style.color='';
+    otaSt.textContent='Update installed — device is rebooting. This page will reconnect shortly.';
+    checkBtn.disabled=true;applyBtn.style.display='none';
+  }else if(otaState==='downloading'){
+    notice.style.display='none';otaSt.style.display='block';otaSt.style.color='';
+    otaSt.textContent='Downloading update... '+(s.ota_progress||0)+'%';
+    checkBtn.disabled=true;applyBtn.style.display='none';
+  }else if(otaState==='applying'){
+    notice.style.display='none';otaSt.style.display='block';otaSt.style.color='';
+    otaSt.textContent='Applying update...';
+    checkBtn.disabled=true;applyBtn.style.display='none';
+  }else if(otaState==='checking'){
+    notice.style.display='none';otaSt.style.display='block';otaSt.style.color='';
+    otaSt.textContent='Checking for updates...';
+    checkBtn.disabled=true;applyBtn.style.display='none';
+  }else if(otaState==='error'){
+    notice.style.display='none';otaSt.style.display='block';otaSt.style.color='#e05050';
+    otaSt.textContent='Update failed: '+(s.ota_error||'Unknown error');
+    checkBtn.disabled=false;applyBtn.style.display='none';
+  }else{
+    otaSt.style.display='none';checkBtn.disabled=false;
+    if(s.update_available){
+      notice.style.display='block';notice.textContent='Update available: v'+s.update_version;
+      applyBtn.style.display='block';
+    }else{
+      notice.style.display='none';applyBtn.style.display='none';
+    }
+  }
   const catC={VFR:'#34c759',MVFR:'#5ac8fa',IFR:'#ff3b30',LIFR:'#af52de'};
   const mc=$('metarSt');
   if(s.metar_cat&&s.metar_cat!=='STALE'){
@@ -283,6 +320,13 @@ $('apiBtn').onclick=()=>run($('apiBtn'),'apiMsg','Saved.',async()=>{
   const r=await api('/api/api',{api:$('api').value,sec:$('sec').checked});
   $('api').value=r.api;
 });
+
+// ---- OTA
+$('otaCheckBtn').onclick=()=>run($('otaCheckBtn'),'otaMsg','Checking...',async()=>{await api('/api/ota/check',{})});
+$('otaApplyBtn').onclick=()=>{
+  if(!confirm('Install firmware update now? The device will reboot. Do not close this page.'))return;
+  run($('otaApplyBtn'),'otaMsg','Update started. Do not close this page.',async()=>{await api('/api/ota/apply',{})});
+};
 
 renderSched();poll();
 </script>

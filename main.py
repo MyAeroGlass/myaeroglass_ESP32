@@ -89,11 +89,9 @@ led_ctx = {
     'wcloop':          False,
     'wspd':            0,
     'rloop':           False,
-    'rainbow':         True,
+    'rainbow':         False,
     'wled':            False,
     'long_press':      False,
-    'ble_advertising': False,
-    'ble_connected':   False,
     'bri_index':       led_handler.DEFAULT_BRI,   # overwritten from config in main()
     'api_error':       False,   # True after 3 consecutive API failures
     'display_mode':    'weather',   # 'weather' | 'solid' | 'pattern'
@@ -102,6 +100,11 @@ led_ctx = {
     'metar_cat':       '',      # last received category: 'VFR'|'MVFR'|'IFR'|'LIFR'|'STALE'|''
     'metar_wspd':      0,
     'metar_age':       None,    # observation age in minutes at time of last fetch
+    'update_available': False,
+    'update_version':   '',
+    'ota_state':        'idle', # 'idle'|'checking'|'downloading'|'applying'|'rebooting'|'error'
+    'ota_progress':     0,
+    'ota_error':        None,
 }
 
 # ── AP setup ──────────────────────────────────────────────────────────────────
@@ -191,8 +194,8 @@ async def main():
         wifi_handler.reconnect_loop(led_ctx),
         metar_handler.poll_loop(led_ctx),
         leds.run(led_ctx),
-        web_server.start(led_ctx, leds, __version__),
-        ota_handler.ota_loop(),
+        web_server.start(led_ctx, leds, __version__, wdt),
+        ota_handler.ota_loop(led_ctx, wdt, __version__),
         scheduler.scheduler_loop(led_ctx, leds),
         _long_press_watcher(led_ctx),
         _watchdog_task(wdt),

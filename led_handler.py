@@ -10,7 +10,7 @@ Wiring:
 Button behaviour:
   Short press  (< 300 ms)     → cycle brightness 10 → 0 (Off), then wraps to 10
                                  Saves new level to config.json immediately.
-  Medium hold  (2000–7999 ms) → no action (BLE was removed; control is the web app)
+  Medium hold  (2000–7999 ms) → no action
   Long hold    (≥ 8000 ms)    → reboot the device
 
 Brightness levels (11 steps, index 10 = full brightness on boot, 0 = Off):
@@ -30,8 +30,6 @@ led_ctx keys:
   rainbow        : bool     True → rainbow startup animation
   wled           : bool     True → show white LEDs (stale/unknown METAR)
   long_press     : bool     True → long-press event (main.py reboots)
-  ble_advertising: bool     True → slow blue pulse (BLE advertising)
-  ble_connected  : bool     True → solid dim blue (app connected)
   bri_index      : int      current brightness index (kept in sync)
 """
 
@@ -60,14 +58,13 @@ CATEGORY_COLOR = {
     'IFR':  (255, 0,   0),
     'LIFR': (155, 0,   100),
 }
-WHITE    = (55, 55, 55)
-BLE_BLUE = (0, 0, 180)
+WHITE = (55, 55, 55)
 
 # ── Button thresholds ─────────────────────────────────────────────────────────
-BTN_DEBOUNCE_MS  = 50
-BTN_SHORT_MAX_MS = 300
-BTN_BLE_MIN_MS   = 2_000   # medium hold → no action (BLE removed)
-BTN_REBOOT_MS    = 8_000   # long hold   → reboot
+BTN_DEBOUNCE_MS    = 50
+BTN_SHORT_MAX_MS   = 300
+BTN_MEDIUM_MIN_MS  = 2_000   # medium hold (2–8 s) → no action
+BTN_REBOOT_MS      = 8_000   # long hold   → reboot
 
 
 class LedHandler:
@@ -116,8 +113,6 @@ class LedHandler:
             rgb = np_ctx.get('display_color', WHITE)
         elif mode == 'pattern':
             rgb = (0, 0, 0)
-        elif np_ctx.get('ble_advertising', False) or np_ctx.get('ble_connected', False):
-            rgb = BLE_BLUE
         elif np_ctx.get('wled', False):
             rgb = WHITE
         elif np_ctx.get('base_color'):
@@ -146,19 +141,6 @@ class LedHandler:
                 self.board_led[0] = (0, 0, 0)
                 self.board_led.write()
                 await asyncio.sleep_ms(400)
-            elif np_ctx.get('ble_advertising', False):
-                # Slow blue pulse — waiting for app
-                self.board_led[0] = (0, 0, int(180 * DIM))
-                self.board_led.write()
-                await asyncio.sleep_ms(800)
-                self.board_led[0] = (0, 0, 0)
-                self.board_led.write()
-                await asyncio.sleep_ms(800)
-            elif np_ctx.get('ble_connected', False):
-                # Solid dim blue — app connected
-                self.board_led[0] = (0, 0, int(180 * DIM))
-                self.board_led.write()
-                await asyncio.sleep_ms(200)
             elif np_ctx.get('wled', False):
                 v = int(55 * DIM)
                 self.board_led[0] = (v, v, v)
@@ -238,56 +220,15 @@ class LedHandler:
                     print(f'[led] Brightness → level {self.bri_index} ({pct}%)')
                     await self.update_brightness(self.bri_index, np_ctx)
 
-                elif BTN_BLE_MIN_MS <= press_duration < BTN_REBOOT_MS:
-                    # Medium hold → no action (BLE removed)
+                elif BTN_MEDIUM_MIN_MS <= press_duration < BTN_REBOOT_MS:
+                    # Medium hold → no action
                     print('[led] Medium-hold — no action')
 
                 press_duration = 0
 
             await asyncio.sleep_ms(70)
 
-    # ── BLE advertising pulse (main LED chain) ────────────────────────────────
-
-    async def ble_pulse_task(self, np_ctx: dict):
-        """
-        Pulses all LEDs in slow blue while BLE advertising is active.
-        Shows solid dim blue while app is connected.
-        """
-        step      = 0
-        STEPS     = 40
-        direction = 1
-
-        while True:
-            if np_ctx.get('ble_advertising', False):
-                frac = step / STEPS
-                val  = int(frac * 180)
-                c    = self._dim((0, 0, val))
-                for i in range(NUM_LEDS):
-                    self.np[i] = c
-                self.np.write()
-
-                step += direction
-                if step >= STEPS:
-                    direction = -1
-                elif step <= 0:
-                    direction = 1
-
-                await asyncio.sleep_ms(40)
-
-            elif np_ctx.get('ble_connected', False):
-                # Rainbow chase while app is connected
-                for i in range(NUM_LEDS):
-                    import time as _time
-                    hue = (int(_time.ticks_ms() / 10) + i * (360 // NUM_LEDS)) % 360
-                    self.np[i] = self._dim(self._hue_to_rgb(hue))
-                self.np.write()
-                await asyncio.sleep_ms(40)
-            else:
-                step      = 0
-                direction = 1
-                await asyncio.sleep_ms(100)
-
-    # ── Rainbow startup animation ─────────────────────────────────────────────
+    # ── Rainbow / pattern animation ──────────────────────────────────────────
 
     async def rainbow_task(self, np_ctx: dict):
         base_hue = 0
@@ -303,15 +244,15 @@ class LedHandler:
                         hue = (base_hue + i * (360 // NUM_LEDS)) % 360
                         self.np[i] = self._dim(self._hue_to_rgb(hue))
                     self.np.write()
-                    base_hue = (base_hue + 2) % 360
+                    base_hue = (base_hue + 1) % 360
                 elif ptype == 'rainbow_fade':
-                    hue = (time.ticks_ms() // 15) % 360
+                    hue = (time.ticks_ms() // 50) % 360
                     c = self._dim(self._hue_to_rgb(hue))
                     for i in range(NUM_LEDS):
                         self.np[i] = c
                     self.np.write()
                 elif ptype == 'christmas':
-                    pos = int(time.ticks_ms() // 250) % 4
+                    pos = int(time.ticks_ms() // 700) % 4
                     for i in range(NUM_LEDS):
                         self.np[i] = self._dim(XMAS[(i + pos) % 4])
                     self.np.write()
@@ -322,7 +263,7 @@ class LedHandler:
                 self.np.write()
                 base_hue = (base_hue + 2) % 360
 
-            await asyncio.sleep_ms(10)
+            await asyncio.sleep_ms(20)
 
     @staticmethod
     def _hue_to_rgb(h: int) -> tuple:
@@ -359,12 +300,10 @@ class LedHandler:
             async with self._lock:
                 show = (np_ctx.get('display_mode', 'weather') == 'weather'
                         and np_ctx.get('wled', False)
-                        and not np_ctx.get('rloop',           False)
-                        and not np_ctx.get('api_error',       False)
-                        and not np_ctx.get('rainbow',         False)
-                        and not np_ctx.get('wcloop',          False)
-                        and not np_ctx.get('ble_advertising', False)
-                        and not np_ctx.get('ble_connected',   False))
+                        and not np_ctx.get('rloop',     False)
+                        and not np_ctx.get('api_error', False)
+                        and not np_ctx.get('rainbow',   False)
+                        and not np_ctx.get('wcloop',    False))
             if show:
                 self._set_all(WHITE)
             await asyncio.sleep_ms(200)
@@ -379,13 +318,11 @@ class LedHandler:
                     self._set_all(np_ctx.get('display_color', (255, 255, 255)))
                 else:
                     idle = (mode == 'weather'
-                            and not np_ctx.get('rloop',           False)
-                            and not np_ctx.get('api_error',       False)
-                            and not np_ctx.get('wcloop',          False)
-                            and not np_ctx.get('rainbow',         False)
-                            and not np_ctx.get('wled',            False)
-                            and not np_ctx.get('ble_advertising', False)
-                            and not np_ctx.get('ble_connected',   False))
+                            and not np_ctx.get('rloop',     False)
+                            and not np_ctx.get('api_error', False)
+                            and not np_ctx.get('wcloop',    False)
+                            and not np_ctx.get('rainbow',   False)
+                            and not np_ctx.get('wled',      False))
                     if idle:
                         self._set_all(np_ctx.get('base_color', (0, 0, 0)))
             await asyncio.sleep_ms(200)
@@ -401,11 +338,9 @@ class LedHandler:
                 active     = np_ctx.get('wcloop',     False)
                 base_color = np_ctx.get('base_color', (0, 0, 200))
                 wspd       = max(np_ctx.get('wspd',   10), 1)
-                suppress   = (np_ctx.get('rloop',           False)
-                              or np_ctx.get('ble_advertising', False)
-                              or np_ctx.get('ble_connected',   False)
-                              or np_ctx.get('api_error',       False)
-                              or np_ctx.get('display_mode',    'weather') != 'weather')
+                suppress   = (np_ctx.get('rloop',        False)
+                              or np_ctx.get('api_error',    False)
+                              or np_ctx.get('display_mode', 'weather') != 'weather')
 
             if active and not suppress:
                 dark    = tuple(max(c - 10, 0)   for c in base_color)
@@ -450,7 +385,7 @@ class LedHandler:
     async def run(self, np_ctx: dict):
         """
         Launch all LED sub-tasks concurrently.
-        Priority: red_blink > api_error > ble_pulse > wind_chase > white_led > solid_color > rainbow
+        Priority: red_blink > api_error > wind_chase > white_led > solid_color > rainbow/pattern
         """
         await asyncio.gather(
             self.heartbeat_task(np_ctx),
@@ -458,7 +393,6 @@ class LedHandler:
             self.rainbow_task(np_ctx),
             self.red_blink_task(np_ctx),
             self.api_error_task(np_ctx),
-            self.ble_pulse_task(np_ctx),
             self.wind_chase_task(np_ctx),
             self.white_led_task(np_ctx),
             self.solid_color_task(np_ctx),
