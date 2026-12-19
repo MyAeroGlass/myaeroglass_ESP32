@@ -1,18 +1,10 @@
 # MyAeroGlass: Project Context for Claude Code
 
-IoT aviation weather display. Firmware (MicroPython) that is configured through a WEB APP served by the device itself. Owner: Tim Lien. Active target: SINGLE airport version. Quad version is deferred.
+IoT aviation weather display. Firmware (MicroPython) configured through a web app served by the device itself. Owner: Tim Lien.
 
-## Direction (decided Dec 17, 2026)
-
-Tim does NOT want a mobile app. All control happens through a web app, served by the ESP32 over HTTP (`web_server.py`, port 80) at 192.168.4.1 in AP mode ("MyAeroGlass Gift Edition") and at the device IP on home WiFi. The React Native app and BLE GATT server were an earlier approach. They are legacy: do not develop them further, and do not delete them without asking Tim. The BLE and app sections below are kept as reference for features that must be re-implemented as web routes.
-
-Feature parity target for the web app (single airport): WiFi scan and join, ICAO, API host and HTTPS flag, brightness (0 to 10), brightness schedule (2 entries, local time shown, UTC stored), device status (WiFi, IP, firmware), and OTA firmware update (critical, see roadmap). The single-airport web app now exists (v2.0.0 firmware: `web_server.py` + `index.html`, written Dec 17, 2026, host-tested with stubs but NOT yet run on the real device). OTA is the remaining missing feature. Keep all the LED, brightness, scheduler and button behavior below unchanged.
-
-Decisions (Tim, Dec 17, 2026):
-- DONE in v2.0.0: ble_handler.py removed from main.py (no BLE at all), which also removes the WiFi+BLE "Cache error" crash risk. The scheduler moved to `scheduler.py` with its logic unchanged, including `manual_override`. The old BLE files stay in the repo (legacy/) as reference only. The aioble/ folder on the device is no longer used.
-- No access control beyond the AP password. No login on the web UI.
-- On the home network the page is reached at `http://myaeroglass.local` (mDNS), not by IP. Implementation: call `network.hostname('myaeroglass')` BEFORE activating the STA interface (MicroPython's ESP32 port runs an mDNS responder for the set hostname). Verify on the real device; this is untested. Fallbacks: show the device IP in a status line on the page, and keep 192.168.4.1 working in AP mode (mDNS does not apply there). Note that .local resolves reliably on iPhone and Mac; Android and some routers can be flaky, so document the IP fallback.
-- Hostname conflict: if the name is taken on the network, mDNS may append a suffix. Do not assume the name; confirm by pinging it from the Mac.
+Two active versions, in separate folders on Tim's Mac:
+- **Single airport** (`myaeroglass_ESP32/`) — "MyAeroGlass Gift Edition", 9 LEDs
+- **Quad airport** (`myaeroglass_ESP32_quad/`) — "MyAeroGlass Signature Edition", 28 LEDs (4 × 7)
 
 ## Working rules (read first)
 
@@ -27,28 +19,79 @@ Earlier sessions repeatedly regressed working features after full-file rewrites.
 7. No em dashes in prose or drafted text.
 8. Tim cannot flash or run on-device for you. After a change, say exactly what he must do (copy file via Thonny, reload Metro, rebuild) and what log line proves it worked.
 
+## Direction
+
+Tim does NOT want a mobile app. All control happens through a web app served by the ESP32 over HTTP (`web_server.py`, port 80) at 192.168.4.1 in AP mode and at the device hostname on home WiFi. The React Native app and BLE GATT server were an earlier approach and are legacy; do not develop them further, do not delete them without asking Tim.
+
+No access control beyond the AP password. No login on the web UI.
+
+There is NO button on either device. It was removed (Dec 19, 2026). Do not add button handling back.
+
 ## Layout (on Tim's Mac)
 
-This folder (`myaeroglass-web/`) is a fresh start and the source of truth. Everything at its top level (except CLAUDE.md and README.md) is copied to the root of the ESP32 with Thonny by hand. Older folders (MAG/, the React Native app, BLE firmware) are legacy and not part of this project folder. Quad version: later, a separate folder.
+Everything at the top level of each version folder (except CLAUDE.md) is copied to the root of the ESP32 with Thonny by hand. The two version folders are completely independent — no shared files. Older folders (MAG/, React Native app, BLE firmware) are legacy and not part of either project folder.
 
 ## Hardware
 
 - SparkFun Thing Plus ESP32-C5, MicroPython v1.28.0, IDF 5.5.1
-- 9 NeoPixels (single). GPIO4 = NeoPixel data, GPIO3 = button, GPIO27 = onboard status LED
+- Single: 9 NeoPixels. GPIO4 = NeoPixel data, GPIO27 = onboard status LED
+- Quad: 28 NeoPixels. GPIO4 = NeoPixel data, GPIO27 = onboard status LED (mirrors airport 1)
+- No button on either device.
 
-## Firmware files (device root)
+## Firmware files (device root) — Single Airport
 
-- main.py: asyncio orchestrator, crash logger, watchdog, AP setup. `led_ctx` shared dict. v2.0.0.
-- config.py / config.json: persisted settings. Default config.json: `{"ssid": "", "password": "", "icao": "KCQF", "api": "capi.myaeroglass.com", "sec": true, "fupdate": false, "bri_index": 10, "brightness_schedule": {"entries": []}}`
-- led_handler.py: NeoPixel driver, button, all LED tasks
-- scheduler.py: brightness scheduler (UTC times, manual_override)
-- web_server.py + index.html: the control web app (see Web app notes)
-- metar_handler.py: METAR fetch and parse, sets api_error
-- wifi_handler.py: connection manager, reconnect loop, RTC sync from API /time, sets mDNS hostname `myaeroglass`; `paused` flag stops the reconnect loop during a web-triggered scan
-- ota_handler.py: stub (see roadmap)
-- boot.py: keep it a one-line comment (legacy rule from the BLE days; harmless to keep).
+- `main.py`: asyncio orchestrator, crash logger, watchdog, AP setup. `led_ctx` shared dict. 8 tasks.
+- `config.py` / `config.json`: persisted settings. Default config.json: `{"ssid":"","password":"","hostname":"myaeroglass","icao":"","api":"capi.myaeroglass.com","sec":true,"fupdate":false,"bri_index":10,"brightness_schedule":{"entries":[]}}`
+- `led_handler.py`: NeoPixel driver, all LED animation. Single `run()` loop at 20 ms.
+- `scheduler.py`: brightness scheduler (UTC times, manual_override)
+- `web_server.py` + `index.html`: the control web app
+- `metar_handler.py`: METAR fetch and parse, sets api_error on the shared led_ctx
+- `wifi_handler.py`: connection manager, reconnect loop, RTC sync from API /time, sets mDNS hostname; `paused` flag stops reconnect loop during web-triggered scan
+- `ota_handler.py`: OTA firmware update (fully implemented; download, SHA-256 verify, atomic rename, rollback via boot.py)
+- `boot.py`: OTA rollback recovery on crash. Never overwritten by OTA.
 
-led_ctx keys: base_color, wcloop, wspd, rloop, rainbow, wled, long_press, ble_advertising, ble_connected, bri_index, api_error.
+### Single airport led_ctx keys
+
+```
+rloop, rainbow, wled, bri_index, api_error,
+display_mode, display_color, pattern_type,
+metar_cat, metar_wspd, metar_age,
+update_available, update_version, ota_state, ota_progress, ota_error,
+tz_offset_min
+```
+
+## Firmware files (device root) — Quad Airport
+
+Identical file names. Key differences:
+
+- `config.json` has `icao1`–`icao4` instead of `icao`, and default `hostname` is `myaeroglass-quad`.
+- `led_handler.py`: 28 LEDs, 4 groups of 7. Weather mode is per-airport; pattern and solid affect all 28. `rloop` (WiFi lost) blinks all 28 red.
+- `metar_handler.py`: polls all 4 airports sequentially with 500 ms between each; independent failure counters per airport.
+- `web_server.py`: `/api/airports` replaces `/api/icao`; status includes `airports` list of 4 dicts.
+- `main.py`: `led_ctx['airports']` is a list of 4 dicts (one per airport), each with: `base_color, wcloop, wspd, wled, api_error, metar_cat, metar_wspd, metar_age`.
+
+### Quad airport led_ctx keys
+
+```
+rloop, bri_index,
+display_mode, display_color, pattern_type,
+update_available, update_version, ota_state, ota_progress, ota_error,
+tz_offset_min,
+airports: [ {base_color, wcloop, wspd, wled, api_error, metar_cat, metar_wspd, metar_age}, × 4 ]
+```
+
+## Naming
+
+| Version | Product name | AP SSID | Default hostname | URL |
+|---------|-------------|---------|-----------------|-----|
+| Single | MyAeroGlass Gift Edition | MyAeroGlass Gift Edition | myaeroglass | http://myaeroglass.local |
+| Quad | MyAeroGlass Signature Edition | MyAeroGlass Signature Edition | myaeroglass-quad | http://myaeroglass-quad.local |
+
+AP password for both: in firmware config (do not copy here).
+
+Hostname is settable in the Advanced section of the web UI. Changing it saves to config, re-registers mDNS, and reboots the device. The browser redirects to the new `.local` address after 6 seconds. This is provided for users who have more than one device on the same network; most users will never change it.
+
+mDNS resolves reliably on iPhone and Mac. Android and some routers can be flaky — the device IP is shown in the status bar as a fallback. 192.168.4.1 always works in AP mode.
 
 ## Startup behavior
 
@@ -58,121 +101,146 @@ There is NO rainbow animation at boot. This is intentional. Do not add one.
 
 - Array: `[0.0, 0.03, 0.07, 0.12, 0.18, 0.25, 0.35, 0.47, 0.62, 0.78, 1.0]`
 - Index equals the user-facing number: 0 = Off, 1..10. DEFAULT_BRI = 10 (config default `bri_index` 10).
-- Button short press decrements 10, 9, ... 0, then wraps to 10.
-- BLE brightness and schedule levels are clamped 0 to 10 (firmware AND app).
-- App slider is inverted: 10 on the left, Off on the right. BRIGHTNESS_LEVELS in constants.ts lists index 10 (label "10") down to index 0 (label "Off").
+- There is no button. Brightness is set only via the web UI slider or the brightness schedule.
+- Schedule and web UI levels are clamped 0 to 10.
 
-## Button
+## LED priority (single airport, highest first)
 
-- Short press under 300 ms: cycle brightness
-- Hold 2 to 8 s: no action (was BLE advertising; BLE removed)
-- Hold 8 s or more: reboot
-
-## LED priority (highest first)
-
-1. Red blink: WiFi lost (rloop), 400 ms
-2. White blink: api_error (3 consecutive METAR failures, cleared on first success), same 400 ms speed as red
-3. (Blue pulse for BLE advertising and rainbow chase for BLE connected: code still present in led_handler.py but never triggers since BLE was removed. Safe to delete later if Tim agrees.)
-5. Wind chase: wind over 9 kt
-6. Solid white: stale or unknown METAR
+1. Red blink: WiFi lost (`rloop`), 400 ms
+2. White blink: `api_error` (3 consecutive METAR failures, cleared on first success), 400 ms
+3. Pattern mode: all 9 LEDs run the selected pattern (overrides weather)
+4. Solid mode: all 9 LEDs show the selected color (overrides weather)
+5. Wind chase: wind over 9 kt — animated chase on the flight category color
+6. Solid white: stale METAR (over 75 minutes old) or unknown category
 7. Solid flight category color
+
+For the quad, priorities 1 and 3-4 apply to all 28 LEDs. Priority 2 and 5-7 apply per-airport group (7 LEDs each).
 
 Colors: VFR (0,255,0), MVFR (0,0,255), IFR (255,0,0), LIFR (155,0,100). MVFR must be (0,0,255) in BOTH led_handler.py and metar_handler.py.
 
-Note: api_error means the API was unreachable, not that WiFi lost internet routing is distinguished separately. A network with no internet shows up as consecutive METAR failures, so it triggers the white blink.
+`api_error` means the API was unreachable. A connected network with no internet triggers consecutive METAR failures and therefore the white blink after 3 failures.
 
-## Naming
+## Wind chase animation
 
-- AP SSID "MyAeroGlass Gift Edition" (single). AP password is in the firmware config; do not copy it elsewhere.
-- Home network name: http://myaeroglass.local (hostname `myaeroglass`). Note: the old single main.py used AP SSID "MyAeroGlass Setup"; v2.0.0 uses "MyAeroGlass Gift Edition" per Tim. Confirm this is what he wants.
+Asymmetric: the LED directly ahead of the chase position is dimmed to 60% (dim_color), creating contrast. LEDs at or behind the chase position fade to bright at the peak and recover to the base color. All other LEDs show the base color. FADE_WIDTH = 1.0 LED.
 
-## BLE design (LEGACY, reference only; port each feature to a web route)
+## Display modes
 
-Service UUID `6E400001-B5A3-F393-E0A9-E50E24DCCA9E`. Characteristics `6E400001-B5A3-F393-E0A9-E50E24DC000X`:
+Three modes, selectable in the web UI:
+- `weather`: LED color driven by METAR data (default)
+- `solid`: all LEDs show a fixed color (white, red, green, blue, orange, purple, cyan)
+- `pattern`: all LEDs run an animation — `rainbow_chase`, `rainbow_fade`, or `christmas`
 
-| X | Name | Access | Notes |
-|---|------|--------|-------|
-| 1 | DEVICE_INFO | read | `{"variant":1,"fw":"1.0.0"}` |
-| 2 | WIFI_SSID | write | staged until password arrives |
-| 3 | WIFI_PASS | write | saves creds, then `wlan.disconnect()` so reconnect loop picks them up |
-| 4 | WIFI_SCAN | write+notify | write 0x01; notifies chunks |
-| 5 | WIFI_STATUS | notify | `{"connected":bool,"ip":"","ssid":""}` |
-| 6 | ICAO | read/write | `{"icao":"KMIC"}` |
-| 7 | API_CONFIG | read/write | `{"api":"host","sec":true}` |
-| 8 | BRIGHTNESS | read/write | uint8 0 to 10 |
-| 9 | BRIGHTNESS_SCHEDULE | read/write | `"HH:MM,level|HH:MM,level"` or `"CLEAR"` |
-| A | OTA_CONTROL | write | stub |
-| B | OTA_STATUS | notify | stub |
+## METAR behavior
 
-## Hard-won aioble / ESP32-C5 facts (do not regress)
-
-- Pattern: `async with await aioble.advertise(...) as connection:` then `await connection.disconnected(timeout_ms=None)`.
-- One asyncio task per writable characteristic; cancel all on disconnect.
-- Every writable characteristic needs `capture=True`. Handlers use `connection, data = await char.written()`. Without capture, written() returns only the connection.
-- Capture buffer is about 20 bytes, so schedule uses the compact string, not JSON.
-- Seed `device_info` and `schedule` ONCE at service level in ble_loop, not per connection (a per-connection write of a capture characteristic triggers a spurious written()).
-- WiFi scan: disconnect STA first, then scan. Do NOT call `wlan.connect()` afterward or at any time while BLE is active (causes a "Cache error" panic). wifi_handler's reconnect loop handles reconnection.
-- Scan chunks: header `"idx:total:"` plus 180 bytes of JSON. App splits on the first two colons only. 496-byte chunks truncate.
-- WIFI_STATUS is notified twice on connect (after 1 s, then 2 s later) so the app listener is ready.
-- Credential save calls `wlan.disconnect()` only.
+- Polled every 60 seconds.
+- Stale threshold: 75 minutes. Observations older than 75 minutes force solid white.
+- API_ERROR_THRESHOLD: 3 consecutive failures before `api_error` is set.
+- `gc.collect()` runs after every poll cycle to prevent SSL/JSON heap fragmentation.
+- Quad: each airport has its own `consecutive_failures` counter; api_error on one airport only affects its 7 LEDs.
 
 ## Scheduler
 
-- Times stored in UTC on device; app converts local to UTC on write and UTC to local on read.
-- Max 2 entries. Loop sleeps 60 s first, then checks.
+- Times stored in UTC on device; browser converts local to UTC on write and UTC to local on read.
+- Max 6 entries. Loop sleeps 60 s first, then checks.
 - Initializes `last_scheduled_level` at boot.
-- `manual_override` flag: set when brightness changes by button, held until the next schedule transition, which always applies and clears it.
+- `manual_override` flag: set when brightness changes via the web UI, held until the next schedule transition, which always applies and clears it.
 
-## Web app notes
+## Timezone
 
-- Served from the device by `web_server.py` (asyncio.start_server). The page is `index.html`, streamed from flash in 512-byte chunks; it talks to the server with JSON. Routes: GET `/`, GET `/api/status`, POST `/api/scan` (starts a background scan), GET `/api/scan` (poll results), POST `/api/wifi`, `/api/icao`, `/api/api`, `/api/brightness`, `/api/schedule`. The status route never returns the WiFi password.
-- WiFi scan is a background task: POST starts it, the page polls GET. It sets `wifi_handler.paused`, disconnects STA, scans, then clears `paused` so the reconnect loop reconnects. A client on the home network loses the page for a few seconds during a scan; the page tolerates failed polls.
-- Saving WiFi credentials: config saved, response sent, then STA is disconnected 1.5 s later so the reconnect loop uses the new credentials. Never call `wlan.connect()` from the web server.
-- The browser converts schedule times local <-> UTC (today's offset, so a stored UTC time shifts one hour in local terms across a DST change; known limitation).
-- The brightness slider uses standard direction (Off/0 on the left, 10/bright on the right). `direction: rtl` was removed Dec 17, 2026.
-- MicroPython RAM is tight: keep the HTML compact, call `gc.collect()` after each request, and do not pull external CDN assets (device AP has no internet).
-- Scheduler logic and brightness behavior live in firmware and are unchanged; the web routes only write config and call `update_brightness`.
-- index.html builds all dynamic text with textContent (never innerHTML with device data). Keep it that way: SSIDs can contain quotes and angle brackets.
+The device has no timezone knowledge. The browser silently injects `_tz` (UTC offset in minutes, e.g. -300 for CST) into every POST body. The device stores it as `led_ctx['tz_offset_min']` and uses it only for the nightly reboot at 03:00 local time.
 
-## Legacy app architecture (MyAeroGlass/, no longer the plan)
+## Durability features
 
-React Native + Expo + react-native-ble-plx on Tim's iPhone 14. Build: `npx expo run:ios --device`. Metro: `cd ~/Documents/MAG/MyAeroGlass && npx expo start --dev-client`. Free Apple dev account: builds expire every 7 days (paid account pending).
+- **Nightly reboot**: device reboots at 03:00 local time to clear heap fragmentation. Waits 300 s after boot before activating. Checks every 10 minutes.
+- **Watchdog**: 60 s hardware WDT, fed every 30 s by `_watchdog_task`.
+- **Crash log**: written to `crash.log` (max 2048 bytes, rotating). Printed at boot.
+- **OTA rollback**: `boot.py` detects `ota_pending` flag on startup and restores `.bak` files automatically. After a successful OTA, `.bak` files are cleaned up immediately.
 
-Packages: react-native-ble-plx, expo-dev-client, @react-navigation/native + native-stack, react-native-screens, react-native-safe-area-context, zustand, buffer, @react-native-community/slider, @react-native-community/datetimepicker.
+## OTA firmware update
 
-Key files:
-- src/ble/useBle.ts: `manager` and `deviceRef` are MODULE-LEVEL singletons. `useRef` import is still required (scanTimeoutRef). `subscribeWifiStatus` is called in `connect()` before `readAllConfig()`. writeSchedule sends compact string or "CLEAR". writeBrightness clamps 0 to 10; default read 10.
-- src/ble/constants.ts: UUIDs, BRIGHTNESS_LEVELS
-- src/store/useDeviceStore.ts: Zustand
-- src/screens/ScanScreen, HomeScreen (tabs WiFi/Airport/Display/Advanced), WifiScreen, AirportScreen, DisplayScreen, AdvancedScreen
-- WifiScreen: inline password section (no modal), `keyboardShouldPersistTaps="handled"`, KeyboardAvoidingView, keyboardDidShow scrolls to end, `setIsScanning(false)` on mount, after save patches store `wifiConnected:false, wifiIp:''`.
-- DisplayScreen: native DateTimePicker (spinner in modal), 12-hour AM/PM display, inverted draggable Slider 0 to 10, Save Schedule always visible.
+Fully implemented in `ota_handler.py`. Flow:
+1. `ota_loop()` checks once per day (90 s initial delay). Manual check via POST `/api/ota/check`.
+2. `apply_update()` (user-triggered via web UI): downloads each file to `.tmp`, verifies SHA-256, writes `ota_pending` flag, renames live → `.bak` then `.tmp` → live, removes flag and `.bak` files, reboots.
+3. If the device crashes after rename but before removing `ota_pending`, `boot.py` rolls back all `.bak` files on the next boot.
+
+API expected at `/firmware/latest`: `{"version":"2.1.0","files":[{"name":"main.py","sha256":"<64-char hex>","size":8192},...]}`. Downloads: `GET /firmware/2.1.0/<name>`.
+
+OTA_FILES (never includes boot.py or config.json):
+`main.py, web_server.py, led_handler.py, metar_handler.py, wifi_handler.py, scheduler.py, config.py, ota_handler.py, index.html`
+
+`__version__` needs to be bumped to `2.1.0` before the first OTA deploy.
+
+## Web app routes
+
+Both versions:
+```
+GET  /                 -> index.html
+GET  /api/status       -> full device state (never includes WiFi password)
+POST /api/scan         -> start background WiFi scan
+GET  /api/scan         -> {"scanning": bool, "networks": [...], "error": str|null}
+POST /api/wifi         -> {"ssid": str, "password": str}
+POST /api/api          -> {"api": "host", "sec": bool}
+POST /api/brightness   -> {"level": 0-10}
+POST /api/schedule     -> {"entries": [{"time":"HH:MM","level":0-10}]}  (max 6, [] clears)
+POST /api/mode         -> {"mode":"weather"|"solid"|"pattern", "color":..., "pattern":...}
+POST /api/hostname     -> {"hostname": str}  (saves, re-registers mDNS, reboots)
+POST /api/ota/check    -> triggers background update check
+POST /api/ota/apply    -> triggers background update download+apply
+```
+
+Single only: `POST /api/icao -> {"icao": "KMIC"}`
+Quad only: `POST /api/airports -> {"airports": ["KMIC","KORD","KATL","KDFW"]}`
+
+Every POST body silently includes `_tz` (UTC offset minutes) injected by the browser. The device reads it and stores it in `led_ctx['tz_offset_min']`.
+
+WiFi save: config saved, then STA disconnected 1.5 s later so the reconnect loop uses the new credentials. Never call `wlan.connect()` from the web server.
+
+Hostname save: config saved, `network.hostname()` called, device reboots after 2 s.
+
+index.html builds all dynamic text with `textContent` (never `innerHTML` with device data). Keep it that way: SSIDs can contain quotes and angle brackets.
 
 ## Regression checklists
 
-led_handler.py: 11-step array and DEFAULT_BRI 10; button decrements and wraps to 10; MVFR (0,0,255); BLE pulse 40 ms; rainbow chase on ble_connected; api_error task in run(); no boot rainbow; priority order intact.
+**led_handler.py (single)**: 11-step brightness array, DEFAULT_BRI 10; MVFR (0,0,255); no boot rainbow; priority order intact (rloop > api_error > pattern > solid > weather); weather sub-priority intact (wcloop > wled > base_color); wind chase asymmetric (dim only leading LED); no button code.
 
-web_server.py / index.html: all POST routes validate and clamp (brightness 0 to 10, max 2 schedule entries); status never exposes the password; scan sets and clears `wifi_handler.paused` in a finally block; no `wlan.connect()`; writer.close()/wait_closed() in finally; gc.collect() after each request.
+**led_handler.py (quad)**: same as single plus: 28 LEDs, LEDS_PER_GROUP 7, NUM_AIRPORTS 4; rloop blinks all 28; pattern/solid apply to all 28; weather iterates airports list; each group's wcloop uses its own chase_starts[a_idx]; onboard LED mirrors airports[0].
 
-scheduler.py: same logic as the old BLE scheduler (60 s loop, sleeps first, manual_override cleared on transition, levels 0 to 10).
+**web_server.py / index.html**: all POST routes validate and clamp (brightness 0 to 10, max 6 schedule entries); status never exposes password; scan sets and clears `wifi_handler.paused` in a finally block; no `wlan.connect()`; `writer.close()`/`wait_closed()` in finally; `gc.collect()` after each request; hostname validation (alphanumeric + hyphens, no leading/trailing hyphen).
 
-(Legacy) ble_handler.py: capture=True on all writable chars; `connection, data = await char.written()` everywhere (including _task_ota); brightness and schedule clamp 0 to 10 (NOT 8); schedule handles CLEAR; no `wlan.connect()` anywhere; wifi_pass does `wlan.disconnect()`; double WIFI_STATUS notify; service-level seed only; manual_override logic in scheduler. Watch indentation: a pasted copy once had a mis-indented `raw = ...` line in _task_schedule.
+**scheduler.py**: 60 s loop, sleeps first, manual_override cleared on transition, levels 0 to 10, max 6 entries.
 
-useBle.ts: module-level manager/deviceRef; useRef imported; chunk parsing by first two colons (an older copy still splits on `|` and clamps to 8, which is wrong); subscribeWifiStatus before readAllConfig; default brightness 10; clamp 0 to 10.
+**metar_handler.py**: API_ERROR_THRESHOLD 3; consecutive_failures counter; clears api_error on first success; MVFR (0,0,255); METAR_MAX_AGE_MIN 75; gc.collect() at end of poll loop.
 
-metar_handler.py: API_ERROR_THRESHOLD 3, consecutive_failures counter, clears api_error on first success, MVFR (0,0,255).
+**ota_handler.py**: OTA_FILES does not include boot.py or config.json; ota_pending written before any renames; .bak files cleaned up after successful apply; .tmp files cleaned up on failure.
+
+**config.py**: DEFAULTS includes `hostname`; `update()` only saves keys present in DEFAULTS.
 
 ## Known open items
 
-- First on-device test of v2.0.0 is still to do: AP page loads at 192.168.4.1, `ping myaeroglass.local` works on the home network, WiFi scan and join, ICAO, brightness slider, schedule round trip, button still cycles 10 to 0.
-- Confirm AP SSID ("Gift Edition" vs "Setup").
-- Free RAM on the device with the page + server is unmeasured; check `gc.mem_free()` if anything crashes.
-- The scheduler's local-time and 11-step brightness behavior were only partly verified; re-verify through the web UI.
-- Some older pasted copies of ble_handler.py and useBle.ts still use the 0 to 8 clamp. Diff the Mac files against this doc first and report discrepancies before changing anything.
+- `__version__` needs bumping to `2.1.0` before the first OTA deploy. The OTA server side (S3 + CloudFront at `/firmware/*` on capi.myaeroglass.com) is not yet set up.
+- Free RAM on both devices with the full page + server is unmeasured; check `gc.mem_free()` if anything crashes.
+- mDNS hostname behavior on the real device is untested — verify `ping myaeroglass.local` works from Mac after home WiFi connect.
+- The quad version has not yet been tested on hardware.
 
-## Roadmap
+## Legacy: BLE design (reference only)
 
-1. Test v2.0.0 on the device (see Known open items), fix what breaks.
-2. OTA firmware updates (CRITICAL feature), delivered through the web app and/or fetched from the API. ota_handler.py is a stub (`check_for_update` returns False, `apply_update` is a no-op, `fupdate` config flag exists). Design must be power-loss safe (write to temp, verify, swap) and must not brick the device.
-3. Quad airport version (28 LEDs, four ICAO values icao1..icao4): port all single changes after single is complete.
-4. Mobile app: cancelled. (Apple developer account no longer needed.)
+BLE and the React Native app were the original approach. They are fully replaced by the web UI. The legacy files stay in the repo for reference. Do not develop them further.
+
+Service UUID `6E400001-B5A3-F393-E0A9-E50E24DCCA9E`. Characteristics `6E400001-B5A3-F393-E0A9-E50E24DC000X`:
+
+| X | Name | Notes |
+|---|------|-------|
+| 1 | DEVICE_INFO | read |
+| 2 | WIFI_SSID | write, staged |
+| 3 | WIFI_PASS | write, saves + disconnect |
+| 4 | WIFI_SCAN | write+notify, chunks |
+| 5 | WIFI_STATUS | notify |
+| 6 | ICAO | read/write |
+| 7 | API_CONFIG | read/write |
+| 8 | BRIGHTNESS | read/write, uint8 0-10 |
+| 9 | BRIGHTNESS_SCHEDULE | read/write, compact string |
+| A | OTA_CONTROL | stub |
+| B | OTA_STATUS | stub |
+
+Hard-won aioble facts: `capture=True` on all writable chars; `connection, data = await char.written()`; seed device_info and schedule at service level not per-connection; WiFi scan: disconnect STA first, never call `wlan.connect()` while BLE active (Cache error panic); WIFI_STATUS notified twice on connect.
