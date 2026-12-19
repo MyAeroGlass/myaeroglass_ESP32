@@ -9,6 +9,7 @@ clears it immediately on first successful response.
 
 import socket
 import json
+import gc
 import time
 import machine
 import asyncio
@@ -175,4 +176,5 @@ async def poll_loop(led_ctx: dict):
                 led_ctx['api_error'] = True
                 print('[metar] API error threshold reached — white blink active')
 
+        gc.collect()
         await asyncio.sleep(POLL_INTERVAL_S)

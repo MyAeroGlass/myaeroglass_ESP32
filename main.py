@@ -140,6 +140,22 @@ async def _global_exception_handler(_loop, ctx):
     machine.reset()
 
 
+# ── Nightly reboot ───────────────────────────────────────────────────────────
+
+async def _nightly_reboot_task():
+    await asyncio.sleep(300)   # let device fully settle after boot
+    while True:
+        try:
+            dt = machine.RTC().datetime()
+            if dt[0] >= 2024 and dt[4] == 3 and dt[5] < 5:   # 03:00–03:04 UTC
+                print('[main] Nightly reboot at 03:00 UTC')
+                await asyncio.sleep(2)
+                machine.reset()
+        except Exception:
+            pass
+        await asyncio.sleep(600)   # check every 10 minutes
+
+
 # ── Long press watcher ────────────────────────────────────────────────────────
 
 async def _long_press_watcher(led_ctx: dict):
@@ -199,6 +215,7 @@ async def main():
         scheduler.scheduler_loop(led_ctx, leds),
         _long_press_watcher(led_ctx),
         _watchdog_task(wdt),
+        _nightly_reboot_task(),
     )
 
 

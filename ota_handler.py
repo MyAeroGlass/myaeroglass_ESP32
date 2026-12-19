@@ -248,8 +248,13 @@ async def apply_update(led_ctx: dict):
             if _wdt:
                 _wdt.feed()
 
-        # All renames succeeded — remove rollback flag
+        # All renames succeeded — remove rollback flag and old backups
         os.remove(OTA_FLAG)
+        for fname in OTA_FILES:
+            try:
+                os.remove(fname + '.bak')
+            except OSError:
+                pass
 
         print('[ota] Update applied successfully. Rebooting...')
         led_ctx['ota_state'] = 'rebooting'
