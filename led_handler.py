@@ -171,18 +171,27 @@ class LedHandler:
                     divisor    = 8000.0 * (4.0 / wspd)
                     elapsed    = time.ticks_diff(now, chase_start)
                     pos        = (elapsed / divisor) * NUM_LEDS
+                    pw = pos % NUM_LEDS
                     for i in range(NUM_LEDS):
-                        d = abs(i - (pos % NUM_LEDS))
+                        sd = i - pw
+                        if sd > NUM_LEDS / 2: sd -= NUM_LEDS
+                        elif sd < -NUM_LEDS / 2: sd += NUM_LEDS
+                        d = abs(sd)
                         if d >= 2.0:
                             pixel = base_color
-                        elif d >= FADE_WIDTH:
-                            # smooth rise from dim back to base
-                            t = (d - FADE_WIDTH) / (2.0 - FADE_WIDTH)
-                            pixel = tuple(int(dim_color[j] + t * (base_color[j] - dim_color[j])) for j in range(3))
-                        else:
-                            # smooth fall from bright down to dim
-                            f = 1.0 - (d / FADE_WIDTH)
-                            pixel = tuple(int(dim_color[j] + f * (bright[j] - dim_color[j])) for j in range(3))
+                        elif sd > 0:  # ahead of chase — dip then recover
+                            if d < FADE_WIDTH:
+                                f = 1.0 - (d / FADE_WIDTH)
+                                pixel = tuple(int(dim_color[j] + f * (bright[j] - dim_color[j])) for j in range(3))
+                            else:
+                                t = (d - FADE_WIDTH) / (2.0 - FADE_WIDTH)
+                                pixel = tuple(int(dim_color[j] + t * (base_color[j] - dim_color[j])) for j in range(3))
+                        else:  # at or behind — normal fade to base
+                            if d < FADE_WIDTH:
+                                f = 1.0 - (d / FADE_WIDTH)
+                                pixel = tuple(int(base_color[j] + f * (bright[j] - base_color[j])) for j in range(3))
+                            else:
+                                pixel = base_color
                         self.np[i] = self._dim(pixel)
                     self.np.write()
                 elif np_ctx.get('wled', False):
