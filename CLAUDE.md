@@ -129,7 +129,38 @@ Asymmetric: the LED directly ahead of the chase position is dimmed to 60% (dim_c
 Three modes, selectable in the web UI:
 - `weather`: LED color driven by METAR data (default)
 - `solid`: all LEDs show a fixed color (white, red, green, blue, orange, purple, cyan)
-- `pattern`: all LEDs run an animation — `rainbow_chase`, `rainbow_fade`, or `christmas`
+- `pattern`: all LEDs run an animation — `rainbow_chase`, `rainbow_fade`, `christmas`, or `demo`
+
+### Demo pattern — Gift Edition
+
+12 steps × 10 seconds, looping. Cycles through all four flight categories with three wind states each. No WiFi or METAR data required.
+
+| Step | Category | Wind |
+|------|----------|------|
+| 1 | VFR | No wind |
+| 2 | VFR | 10 kt chase |
+| 3 | VFR | 25 kt chase |
+| 4 | MVFR | No wind |
+| 5 | MVFR | 10 kt chase |
+| 6 | MVFR | 25 kt chase |
+| 7 | IFR | No wind |
+| 8 | IFR | 10 kt chase |
+| 9 | IFR | 25 kt chase |
+| 10 | LIFR | No wind |
+| 11 | LIFR | 10 kt chase |
+| 12 | LIFR | 25 kt chase |
+
+### Demo pattern — Signature Edition
+
+3 steps × 20 seconds, looping. Each step shows all 4 airport groups simultaneously with independent states. No WiFi or METAR data required.
+
+| Step | Airport 1 | Airport 2 | Airport 3 | Airport 4 |
+|------|-----------|-----------|-----------|-----------|
+| 1 | VFR no wind | MVFR no wind | IFR no wind | LIFR no wind |
+| 2 | VFR no wind | VFR 10 kt | VFR 20 kt | VFR 30 kt |
+| 3 | VFR 15 kt | MVFR no wind | IFR 10 kt | LIFR 25 kt |
+
+Wind speeds stored as `wind_kt - 5` internally (matches how metar_handler stores live wind data). The chase animation is identical to live weather mode.
 
 ## METAR behavior
 
