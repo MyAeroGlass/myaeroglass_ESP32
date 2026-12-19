@@ -4,13 +4,7 @@ Boot entry point. Orchestrates all async tasks.
 
 GPIO summary:
   GPIO4   → NeoPixel data (9-LED external chain)
-  GPIO3   → Brightness button (active-low, internal pull-up)
   GPIO27  → Onboard RGB LED (status mirror)
-
-Button behaviour:
-  Short press  (< 300 ms)     → cycle brightness
-  Medium hold  (2000–7999 ms) → no action
-  Long hold    (≥ 8000 ms)    → reboot device
 
 Control: web app served by the device (http://192.168.4.1 on the AP,
          http://myaeroglass.local on the home network). No BLE.
@@ -22,7 +16,6 @@ Task map:
   web_server.start             — HTTP config web app on port 80
   ota_handler.ota_loop         — OTA stub
   scheduler.scheduler_loop     — brightness schedule (UTC times)
-  _long_press_watcher          — 8s button hold triggers reboot
   _watchdog_task               — kicks hardware watchdog every 30s
 """
 
@@ -91,7 +84,6 @@ led_ctx = {
     'rloop':           False,
     'rainbow':         False,
     'wled':            False,
-    'long_press':      False,
     'bri_index':       led_handler.DEFAULT_BRI,   # overwritten from config in main()
     'api_error':       False,   # True after 3 consecutive API failures
     'display_mode':    'weather',   # 'weather' | 'solid' | 'pattern'
@@ -160,19 +152,6 @@ async def _nightly_reboot_task():
         await asyncio.sleep(600)   # check every 10 minutes
 
 
-# ── Long press watcher ────────────────────────────────────────────────────────
-
-async def _long_press_watcher(led_ctx: dict):
-    """8-second button hold reboots the device."""
-    while True:
-        if led_ctx.get('long_press', False):
-            print('[main] Long-press — rebooting device...')
-            led_ctx['long_press'] = False
-            await asyncio.sleep(1)
-            machine.reset()
-        await asyncio.sleep_ms(200)
-
-
 # ── Main coroutine ────────────────────────────────────────────────────────────
 
 async def main():
@@ -217,7 +196,6 @@ async def main():
         web_server.start(led_ctx, leds, __version__, wdt),
         ota_handler.ota_loop(led_ctx, wdt, __version__),
         scheduler.scheduler_loop(led_ctx, leds),
-        _long_press_watcher(led_ctx),
         _watchdog_task(wdt),
         _nightly_reboot_task(),
     )
