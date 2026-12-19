@@ -237,7 +237,7 @@ index.html builds all dynamic text with `textContent` (never `innerHTML` with de
 
 **led_handler.py (quad)**: same as single plus: 28 LEDs, LEDS_PER_GROUP 7, NUM_AIRPORTS 4; rloop blinks all 28; pattern/solid apply to all 28; weather iterates airports list; each group's wcloop uses its own chase_starts[a_idx]; onboard LED mirrors airports[0].
 
-**web_server.py / index.html**: all POST routes validate and clamp (brightness 0 to 10, max 6 schedule entries); status never exposes password; scan sets and clears `wifi_handler.paused` in a finally block; no `wlan.connect()`; `writer.close()`/`wait_closed()` in finally; `gc.collect()` after each request; hostname validation (alphanumeric + hyphens, no leading/trailing hyphen).
+**web_server.py / index.html**: all POST routes validate and clamp (brightness 0 to 10, max 6 schedule entries); status never exposes password; scan sets and clears `wifi_handler.paused` in a finally block; no `wlan.connect()`; `writer.close()`/`wait_closed()` in finally; `gc.collect()` after each request; hostname validation uses character range checks (`'a' <= c <= 'z'` etc.) — not `str.isalnum()` which does not exist in MicroPython; all inputs (ssid, icao, api, hostname) are populated only on first load, never overwritten by subsequent status polls.
 
 **scheduler.py**: 60 s loop, sleeps first, manual_override cleared on transition, levels 0 to 10, max 6 entries.
 
