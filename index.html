@@ -39,9 +39,11 @@ input[type=range]{width:100%;margin:14px 0 4px}
 .colors{display:flex;flex-wrap:wrap;margin-top:8px}
 .show{background:none;color:#7ec8e3;padding:0 4px;flex:0 0 auto}
 @media(max-width:480px){
-  .sched-hdr,.sched-row{gap:4px;grid-template-columns:minmax(0,1fr) 85px 36px}
-  .sched-row{align-items:stretch}
-  .sched-row input,.sched-row select{padding:6px;font-size:14px;min-width:0}
+  .sched-hdr,.sched-row{display:flex;gap:6px;align-items:center}
+  .sched-row input[type=time]{flex:1;min-width:0;padding:8px 6px;font-size:14px}
+  .sched-row select{flex:0 0 80px;width:80px;padding:8px 6px;font-size:14px}
+  .sched-hdr span:first-child{flex:1}
+  .sched-hdr span:nth-child(2){flex:0 0 80px;text-align:left}
 }
 </style></head><body>
 <div class="wrap">
