@@ -17,7 +17,7 @@ import wifi_handler
 
 __version__ = '1.0.0'
 
-METAR_MAX_AGE_MIN = 120
+METAR_MAX_AGE_MIN = 75
 POLL_INTERVAL_S   = 60
 API_ERROR_THRESHOLD = 3   # consecutive failures before api_error flag set
 
