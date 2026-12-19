@@ -355,6 +355,11 @@ async def _serve(reader, writer):
                 await _send_json(writer, {'ok': True, 'scanning': True})
                 return
             d = _parse(body)
+            if _led_ctx is not None and '_tz' in d:
+                try:
+                    _led_ctx['tz_offset_min'] = int(d['_tz'])
+                except (ValueError, TypeError):
+                    pass
             if path == '/api/wifi':
                 res = _post_wifi(d)
             elif path == '/api/icao':

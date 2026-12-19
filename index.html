@@ -147,7 +147,7 @@ const pad=n=>String(n).padStart(2,'0');
 let loaded=false, dragging=false, lastBri=0;
 
 async function api(path,body){
-  const o=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+  const o=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({_tz:-new Date().getTimezoneOffset()},body))};
   const r=await fetch(path,o);
   const j=await r.json();
   if(!r.ok||j.ok===false)throw new Error(j.error||'Request failed');

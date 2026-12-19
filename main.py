@@ -105,6 +105,7 @@ led_ctx = {
     'ota_state':        'idle', # 'idle'|'checking'|'downloading'|'applying'|'rebooting'|'error'
     'ota_progress':     0,
     'ota_error':        None,
+    'tz_offset_min':    0,     # UTC offset in minutes, set by browser on first POST
 }
 
 # ── AP setup ──────────────────────────────────────────────────────────────────
@@ -147,10 +148,13 @@ async def _nightly_reboot_task():
     while True:
         try:
             dt = machine.RTC().datetime()
-            if dt[0] >= 2024 and dt[4] == 3 and dt[5] < 5:   # 03:00–03:04 UTC
-                print('[main] Nightly reboot at 03:00 UTC')
-                await asyncio.sleep(2)
-                machine.reset()
+            if dt[0] >= 2024:
+                offset = led_ctx.get('tz_offset_min', 0)
+                local_min = (dt[4] * 60 + dt[5] + offset) % 1440
+                if 180 <= local_min < 185:   # 03:00–03:04 local time
+                    print('[main] Nightly reboot at 03:00 local time')
+                    await asyncio.sleep(2)
+                    machine.reset()
         except Exception:
             pass
         await asyncio.sleep(600)   # check every 10 minutes
