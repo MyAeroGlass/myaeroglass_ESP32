@@ -38,9 +38,9 @@ input[type=range]{width:100%;margin:14px 0 4px}
 .colorbtn.sel{border-color:#fff}
 .colors{display:flex;flex-wrap:wrap;margin-top:8px}
 .show{background:none;color:#7ec8e3;padding:0 4px;flex:0 0 auto}
-@media(max-width:420px){
+@media(max-width:480px){
   .sched-hdr,.sched-row{gap:4px}
-  .sched-row input,.sched-row select{padding:8px 6px;font-size:14px}
+  .sched-row input,.sched-row select{padding:6px;font-size:14px;min-width:0;height:40px}
 }
 </style></head><body>
 <div class="wrap">
@@ -227,7 +227,7 @@ function render(s){
     mc.textContent=pfx+s.metar_cat+' · '+wind+(age?' · '+age:'');
     mc.style.color=catC[s.metar_cat]||'#8e8e93';
   }else{
-    mc.textContent=s.metar_cat==='STALE'?(pfx+'Stale observation'):(s.icao?pfx+'No weather data yet':'');
+    mc.textContent=s.metar_cat==='STALE'?(pfx+'Stale observation'):(s.icao?pfx+'fetching metar':'');
     mc.style.color='#8e8e93';
   }
   if(!dragging&&Date.now()-lastBri>2500){$('bri').value=s.bri;$('briLbl').textContent=lbl(s.bri)}
