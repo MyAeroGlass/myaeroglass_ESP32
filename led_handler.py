@@ -25,6 +25,15 @@ CATEGORY_COLOR = {
 }
 WHITE = (55, 55, 55)
 
+# Demo mode: 12 steps × 10 s. wspd values match what metar_handler stores (wind_kt - 5).
+_DEMO_STEPS = [
+    ('VFR',  0), ('VFR',  5), ('VFR',  20),
+    ('MVFR', 0), ('MVFR', 5), ('MVFR', 20),
+    ('IFR',  0), ('IFR',  5), ('IFR',  20),
+    ('LIFR', 0), ('LIFR', 5), ('LIFR', 20),
+]
+_DEMO_STEP_MS = 10_000
+
 
 class LedHandler:
 
@@ -78,11 +87,14 @@ class LedHandler:
             return (h * 3, 0, 255 - h * 3)
 
     async def run(self, np_ctx):
-        XMAS       = [(255, 0, 0), (0, 0, 0), (0, 220, 0), (0, 0, 0)]
-        FADE_WIDTH = 1.0
-        BOARD_DIM  = 0.06
-        base_hue   = 0
-        chase_start = time.ticks_ms()
+        XMAS          = [(255, 0, 0), (0, 0, 0), (0, 220, 0), (0, 0, 0)]
+        FADE_WIDTH    = 1.0
+        BOARD_DIM     = 0.06
+        base_hue      = 0
+        chase_start   = time.ticks_ms()
+        demo_step     = 0
+        demo_step_t0  = time.ticks_ms()
+        demo_chase_t0 = time.ticks_ms()
 
         while True:
             now  = time.ticks_ms()
@@ -110,6 +122,44 @@ class LedHandler:
                     for i in range(NUM_LEDS):
                         self.np[i] = self._dim(XMAS[(i + pos) % 4])
                     self.np.write()
+                elif ptype == 'demo':
+                    if time.ticks_diff(now, demo_step_t0) >= _DEMO_STEP_MS:
+                        demo_step    = (demo_step + 1) % len(_DEMO_STEPS)
+                        demo_step_t0  = now
+                        demo_chase_t0 = now
+                    cat, wspd = _DEMO_STEPS[demo_step]
+                    base_color = CATEGORY_COLOR[cat]
+                    if wspd == 0:
+                        self._set_all(base_color)
+                    else:
+                        dim_color = tuple(int(c * 0.6) for c in base_color)
+                        bright    = tuple(min(c + 100, 255) for c in base_color)
+                        divisor   = 8000.0 * (4.0 / wspd)
+                        elapsed   = time.ticks_diff(now, demo_chase_t0)
+                        pos       = (elapsed / divisor) * NUM_LEDS
+                        pw        = pos % NUM_LEDS
+                        for i in range(NUM_LEDS):
+                            sd = i - pw
+                            if sd > NUM_LEDS / 2:  sd -= NUM_LEDS
+                            elif sd < -NUM_LEDS / 2: sd += NUM_LEDS
+                            d = abs(sd)
+                            if d >= 2.0:
+                                pixel = base_color
+                            elif sd > 0:
+                                if d < FADE_WIDTH:
+                                    f = 1.0 - (d / FADE_WIDTH)
+                                    pixel = tuple(int(dim_color[j] + f * (bright[j] - dim_color[j])) for j in range(3))
+                                else:
+                                    t = (d - FADE_WIDTH) / (2.0 - FADE_WIDTH)
+                                    pixel = tuple(int(dim_color[j] + t * (base_color[j] - dim_color[j])) for j in range(3))
+                            else:
+                                if d < FADE_WIDTH:
+                                    f = 1.0 - (d / FADE_WIDTH)
+                                    pixel = tuple(int(base_color[j] + f * (bright[j] - base_color[j])) for j in range(3))
+                                else:
+                                    pixel = base_color
+                            self.np[i] = self._dim(pixel)
+                        self.np.write()
 
             elif mode == 'solid':
                 self._set_all(np_ctx.get('display_color', (255, 255, 255)))
