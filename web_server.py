@@ -218,6 +218,10 @@ def _post_icao(d: dict) -> dict:
     if not (3 <= len(icao) <= 4) or not all('A' <= c <= 'Z' or '0' <= c <= '9' for c in icao):
         raise ValueError('Airport code must be 3 or 4 letters or digits')
     config.update({'icao': icao})
+    if _led_ctx is not None:
+        _led_ctx['metar_cat']  = ''
+        _led_ctx['metar_wspd'] = 0
+        _led_ctx['metar_age']  = None
     return {'ok': True, 'icao': icao}
 
 
