@@ -13,6 +13,7 @@ CONFIG_FILE = 'config.json'
 DEFAULTS = {
     'ssid':                '',       # WiFi network name
     'password':            '',       # WiFi password
+    'hostname':            'myaeroglass',  # mDNS hostname (reachable as <name>.local)
     'icao':                '',       # Home airport ICAO code e.g. KMIC
     'api':                 'capi.myaeroglass.com',  # API hostname
     'sec':                 True,     # True = HTTPS (443), False = HTTP (80)

@@ -164,7 +164,10 @@ async def main():
     # 2. Load config — must happen before anything reads config.data
     config.load()
 
-    # 3. Sync bri_index from config into led_ctx so the persisted brightness
+    # 3. Apply persisted hostname so connect() registers the right mDNS name.
+    wifi_handler.HOSTNAME = config.data.get('hostname', wifi_handler.HOSTNAME)
+
+    # 4. Sync bri_index from config into led_ctx so the persisted brightness
     #    is used from the very first LED draw, before LedHandler.__init__ runs.
     led_ctx['bri_index'] = config.data.get('bri_index', led_handler.DEFAULT_BRI)
 
