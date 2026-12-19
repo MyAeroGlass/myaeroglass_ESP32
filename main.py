@@ -97,7 +97,6 @@ led_ctx = {
     'display_mode':    'weather',   # 'weather' | 'solid' | 'pattern'
     'display_color':   (255, 255, 255),
     'pattern_type':    'rainbow_chase',  # 'rainbow_chase' | 'rainbow_fade' | 'christmas'
-    'metar_icao':      '',      # ICAO of the airport whose METAR is currently displayed
     'metar_cat':       '',      # last received category: 'VFR'|'MVFR'|'IFR'|'LIFR'|'STALE'|''
     'metar_wspd':      0,
     'metar_age':       None,    # observation age in minutes at time of last fetch

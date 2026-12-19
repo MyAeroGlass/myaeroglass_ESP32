@@ -157,7 +157,6 @@ async def poll_loop(led_ctx: dict):
                     led_ctx['metar_cat'] = ''
                 led_ctx['metar_wspd'] = wspd
                 led_ctx['metar_age']  = obs_age_min
-                led_ctx['metar_icao'] = icao
                 # Clear error state on success
                 consecutive_failures = 0
                 if led_ctx.get('api_error', False):

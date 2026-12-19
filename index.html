@@ -221,10 +221,7 @@ function render(s){
   const catC={VFR:'#34c759',MVFR:'#5ac8fa',IFR:'#ff3b30',LIFR:'#af52de'};
   const mc=$('metarSt');
   const pfx=s.icao?s.icao+': ':'';
-  if(s.icao&&s.icao!==s.metar_icao){
-    mc.textContent=pfx;
-    mc.style.color='#8e8e93';
-  }else if(s.metar_cat&&s.metar_cat!=='STALE'){
+  if(s.metar_cat&&s.metar_cat!=='STALE'){
     const wind=s.metar_wspd?s.metar_wspd+' kt wind':'calm';
     const age=s.metar_age!=null?s.metar_age+' min ago':'';
     mc.textContent=pfx+s.metar_cat+' · '+wind+(age?' · '+age:'');
@@ -302,6 +299,7 @@ $('modeBtn').onclick=()=>run($('modeBtn'),'modeMsg','Display updated.',async()=>
 // ---- Airport
 $('icaoBtn').onclick=()=>run($('icaoBtn'),'icaoMsg','Saved.',async()=>{
   const r=await api('/api/icao',{icao:$('icao').value});$('icao').value=r.icao;
+  $('metarSt').textContent=r.icao+': ';$('metarSt').style.color='#8e8e93';
 });
 
 // ---- Brightness
