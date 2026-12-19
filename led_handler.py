@@ -166,15 +166,20 @@ class LedHandler:
                 elif np_ctx.get('wcloop', False):
                     wspd       = max(np_ctx.get('wspd', 10), 1)
                     base_color = np_ctx.get('base_color', (0, 0, 200))
-                    dark       = tuple(max(c - 10, 0)    for c in base_color)
+                    dim_color  = tuple(int(c * 0.8) for c in base_color)
                     bright     = tuple(min(c + 100, 255) for c in base_color)
                     divisor    = 8000.0 * (4.0 / wspd)
                     elapsed    = time.ticks_diff(now, chase_start)
                     pos        = (elapsed / divisor) * NUM_LEDS
                     for i in range(NUM_LEDS):
                         d = abs(i - (pos % NUM_LEDS))
-                        f = 0.0 if d > FADE_WIDTH else 1.0 - (d / FADE_WIDTH)
-                        pixel = tuple(int(dark[j] + f * (bright[j] - dark[j])) for j in range(3))
+                        if d >= 2.0:
+                            pixel = base_color
+                        elif d >= FADE_WIDTH:
+                            pixel = dim_color
+                        else:
+                            f = 1.0 - (d / FADE_WIDTH)
+                            pixel = tuple(int(dim_color[j] + f * (bright[j] - dim_color[j])) for j in range(3))
                         self.np[i] = self._dim(pixel)
                     self.np.write()
                 elif np_ctx.get('wled', False):
