@@ -38,6 +38,10 @@ input[type=range]{width:100%;margin:14px 0 4px}
 .colorbtn.sel{border-color:#fff}
 .colors{display:flex;flex-wrap:wrap;margin-top:8px}
 .show{background:none;color:#7ec8e3;padding:0 4px;flex:0 0 auto}
+@media(max-width:420px){
+  .sched-hdr,.sched-row{gap:4px}
+  .sched-row input,.sched-row select{padding:8px 6px;font-size:14px}
+}
 </style></head><body>
 <div class="wrap">
 <h1>MyAeroGlass</h1>
@@ -216,13 +220,17 @@ function render(s){
   }
   const catC={VFR:'#34c759',MVFR:'#5ac8fa',IFR:'#ff3b30',LIFR:'#af52de'};
   const mc=$('metarSt');
-  if(s.metar_cat&&s.metar_cat!=='STALE'){
+  const pfx=s.icao?s.icao+': ':'';
+  if(s.icao&&s.icao!==s.metar_icao){
+    mc.textContent=pfx;
+    mc.style.color='#8e8e93';
+  }else if(s.metar_cat&&s.metar_cat!=='STALE'){
     const wind=s.metar_wspd?s.metar_wspd+' kt wind':'calm';
     const age=s.metar_age!=null?s.metar_age+' min ago':'';
-    mc.textContent=s.metar_cat+' · '+wind+(age?' · '+age:'');
+    mc.textContent=pfx+s.metar_cat+' · '+wind+(age?' · '+age:'');
     mc.style.color=catC[s.metar_cat]||'#8e8e93';
   }else{
-    mc.textContent=s.metar_cat==='STALE'?'Stale observation':(s.icao?'No weather data yet':'');
+    mc.textContent=s.metar_cat==='STALE'?(pfx+'Stale observation'):(s.icao?pfx+'No weather data yet':'');
     mc.style.color='#8e8e93';
   }
   if(!dragging&&Date.now()-lastBri>2500){$('bri').value=s.bri;$('briLbl').textContent=lbl(s.bri)}

@@ -125,6 +125,7 @@ def _status() -> dict:
         'scanning':   _scan['scanning'],
         'mode':         _led_ctx.get('display_mode',  'weather')       if _led_ctx else 'weather',
         'pattern_type': _led_ctx.get('pattern_type', 'rainbow_chase') if _led_ctx else 'rainbow_chase',
+        'metar_icao': _led_ctx.get('metar_icao', '')   if _led_ctx else '',
         'metar_cat':  _led_ctx.get('metar_cat',  '')   if _led_ctx else '',
         'metar_wspd': _led_ctx.get('metar_wspd', 0)    if _led_ctx else 0,
         'metar_age':  _led_ctx.get('metar_age',  None) if _led_ctx else None,
