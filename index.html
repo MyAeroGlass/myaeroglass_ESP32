@@ -240,10 +240,10 @@ function render(s){
     mc.style.color='#8e8e93';
   }
   if(!dragging&&Date.now()-lastBri>2500){$('bri').value=s.bri;$('briLbl').textContent=lbl(s.bri)}
-  if(s.hostname){$('hostname').value=s.hostname;$('hostPreview').textContent=s.hostname}
   if(!loaded){
     loaded=true;
     $('ssid').value=s.ssid;$('icao').value=s.icao;$('api').value=s.api;$('sec').checked=s.sec;
+    if(s.hostname){$('hostname').value=s.hostname;$('hostPreview').textContent=s.hostname}
     fillSched(s.schedule);
     const m=s.mode||'weather';selMode=m;
     document.querySelectorAll('.modebtn').forEach(b=>b.classList.toggle('sel',b.dataset.mode===m));
