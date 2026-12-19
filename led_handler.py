@@ -132,7 +132,7 @@ class LedHandler:
                     if wspd == 0:
                         self._set_all(base_color)
                     else:
-                        dim_color = tuple(int(c * 0.6) for c in base_color)
+                        dim_color = tuple(int(c * 0.2) for c in base_color)
                         bright    = tuple(min(c + 100, 255) for c in base_color)
                         divisor   = 8000.0 * (4.0 / wspd)
                         elapsed   = time.ticks_diff(now, demo_chase_t0)
@@ -172,7 +172,7 @@ class LedHandler:
                 elif np_ctx.get('wcloop', False):
                     wspd       = max(np_ctx.get('wspd', 10), 1)
                     base_color = np_ctx.get('base_color', (0, 0, 200))
-                    dim_color  = tuple(int(c * 0.6) for c in base_color)
+                    dim_color  = tuple(int(c * 0.2) for c in base_color)
                     bright     = tuple(min(c + 100, 255) for c in base_color)
                     divisor    = 8000.0 * (4.0 / wspd)
                     elapsed    = time.ticks_diff(now, chase_start)
