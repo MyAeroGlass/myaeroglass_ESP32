@@ -191,13 +191,15 @@ async def main():
     #    keeping self.bri_index in sync with led_ctx['bri_index']
     leds = led_handler.LedHandler()
 
-    # 7. Run all tasks concurrently
+    # 7. Init OTA (manual check/apply only — no automatic background checks)
+    ota_handler.init(wdt, __version__)
+
+    # 8. Run all tasks concurrently
     await asyncio.gather(
         wifi_handler.reconnect_loop(led_ctx),
         metar_handler.poll_loop(led_ctx),
         leds.run(led_ctx),
         web_server.start(led_ctx, leds, __version__, wdt),
-        ota_handler.ota_loop(led_ctx, wdt, __version__),
         scheduler.scheduler_loop(led_ctx, leds),
         _watchdog_task(wdt),
         _nightly_reboot_task(),
