@@ -122,7 +122,7 @@ Colors: VFR (0,255,0), MVFR (0,0,255), IFR (255,0,0), LIFR (155,0,100). MVFR mus
 
 ## Wind chase animation
 
-Asymmetric: the LED directly ahead of the chase position is dimmed to 60% (dim_color), creating contrast. LEDs at or behind the chase position fade to bright at the peak and recover to the base color. All other LEDs show the base color. FADE_WIDTH = 1.0 LED.
+Asymmetric: the LED directly ahead of the chase position is dimmed to 20% (dim_color), creating contrast. LEDs at or behind the chase position fade to bright at the peak and recover to the base color. All other LEDs show the base color. FADE_WIDTH = 1.0 LED.
 
 ## Display modes
 
@@ -190,17 +190,31 @@ The device has no timezone knowledge. The browser silently injects `_tz` (UTC of
 
 ## OTA firmware update
 
-Fully implemented in `ota_handler.py`. Flow:
-1. `ota_loop()` checks once per day (90 s initial delay). Manual check via POST `/api/ota/check`.
-2. `apply_update()` (user-triggered via web UI): downloads each file to `.tmp`, verifies SHA-256, writes `ota_pending` flag, renames live → `.bak` then `.tmp` → live, removes flag and `.bak` files, reboots.
-3. If the device crashes after rename but before removing `ota_pending`, `boot.py` rolls back all `.bak` files on the next boot.
+Fully implemented in `ota_handler.py`. Current version: `2.1.0`.
 
-API expected at `/firmware/latest`: `{"version":"2.1.0","files":[{"name":"main.py","sha256":"<64-char hex>","size":8192},...]}`. Downloads: `GET /firmware/2.1.0/<name>`.
+Firmware is hosted on GitHub Pages:
+- Gift Edition: `https://myaeroglass.github.io/myaeroglass_ESP32/firmware/`
+- Signature Edition: `https://myaeroglass.github.io/myaeroglass_ESP32_quad/firmware/`
+
+`ota_handler.py` uses hardcoded constants (not `config.api_base_url()`):
+```python
+OTA_HOST   = 'myaeroglass.github.io'
+OTA_PREFIX = '/myaeroglass_ESP32/firmware'   # or /myaeroglass_ESP32_quad/firmware
+```
+
+Flow:
+1. `ota_handler.init(wdt, __version__)` called at boot to set watchdog and current version.
+2. `ota_loop()` checks once per day (90 s initial delay) — check only, never installs automatically.
+3. When `update_available` is true, the web UI shows an orange notice and "Install Update" button.
+4. `apply_update()` (user-triggered): downloads each file to `.tmp`, verifies SHA-256, writes `ota_pending` flag, renames live → `.bak` then `.tmp` → live, removes flag and `.bak` files, reboots.
+5. If the device crashes after rename but before removing `ota_pending`, `boot.py` rolls back all `.bak` files on the next boot.
+
+Manifest format at `/firmware/latest`: `{"version":"2.1.0","files":[{"name":"main.py","sha256":"<64-char hex>","size":8192},...]}`. Downloads: `GET /firmware/2.1.0/<name>`.
 
 OTA_FILES (never includes boot.py or config.json):
 `main.py, web_server.py, led_handler.py, metar_handler.py, wifi_handler.py, scheduler.py, config.py, ota_handler.py, index.html`
 
-`__version__` needs to be bumped to `2.1.0` before the first OTA deploy.
+**Release workflow**: bump `__version__` in `main.py`, run `python3 make_manifest.py` from the repo root, then `git add firmware/ && git commit && git push`. Devices pick it up within 24 hours.
 
 ## Web app routes
 
@@ -243,13 +257,12 @@ index.html builds all dynamic text with `textContent` (never `innerHTML` with de
 
 **metar_handler.py**: API_ERROR_THRESHOLD 3; consecutive_failures counter; clears api_error on first success; MVFR (0,0,255); METAR_MAX_AGE_MIN 75; gc.collect() at end of poll loop.
 
-**ota_handler.py**: OTA_FILES does not include boot.py or config.json; ota_pending written before any renames; .bak files cleaned up after successful apply; .tmp files cleaned up on failure.
+**ota_handler.py**: OTA_HOST and OTA_PREFIX constants used (not config.api_base_url()); init() sets _wdt and _fw_current at boot; OTA_FILES does not include boot.py or config.json; ota_pending written before any renames; .bak files cleaned up after successful apply; .tmp files cleaned up on failure.
 
 **config.py**: DEFAULTS includes `hostname`; `update()` only saves keys present in DEFAULTS.
 
 ## Known open items
 
-- `__version__` needs bumping to `2.1.0` before the first OTA deploy. The OTA server side (S3 + CloudFront at `/firmware/*` on capi.myaeroglass.com) is not yet set up.
 - Free RAM on both devices with the full page + server is unmeasured; check `gc.mem_free()` if anything crashes.
 - mDNS hostname behavior on the real device is untested — verify `ping myaeroglass.local` works from Mac after home WiFi connect.
 - The quad version has not yet been tested on hardware.
